@@ -1,15 +1,30 @@
-html {
-    background-color: rgba(27, 38, 54, 1);
-    text-align: center;
-    color: white;
-}
+:root {
+    /* Official Google Core Brand Palette */
+    --google-blue: #4285F4;
+    --google-red: #EA4335;
+    --google-yellow: #FBBC04;
+    --google-green: #34A853;
 
-body {
-    margin: 0;
-    color: white;
-    font-family: "Nunito", -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto",
-    "Oxygen", "Ubuntu", "Cantarell", "Fira Sans", "Droid Sans", "Helvetica Neue",
-    sans-serif;
+    /* Official GDG DevFest Pastel / Halftone Accent Palette */
+    --pastel-blue: #C3ECF6;
+    --pastel-red: #F8D8D8;
+    --pastel-yellow: #FFE7A5;
+    --pastel-green: #CCF6C5;
+
+    /* Neutral Surfaces & Neo-Brutalist Ink */
+    --bg-canvas: #F8F9FA;
+    --bg-surface: #FFFFFF;
+    --ink-primary: #1E1E1E;
+    --ink-secondary: #4A4A4A;
+    --ink-muted: #6E6E6E;
+    --border-ink: 2px solid #1E1E1E;
+    --shadow-sm: 3px 3px 0px #1E1E1E;
+    --shadow-md: 5px 5px 0px #1E1E1E;
+    --shadow-lg: 8px 8px 0px #1E1E1E;
+
+    /* Typography */
+    --font-sans: "Nunito", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
 }
 
 @font-face {
@@ -20,7 +35,25 @@ body {
     url("assets/fonts/nunito-v16-latin-regular.woff2") format("woff2");
 }
 
-#app {
-    height: 100vh;
-    text-align: center;
+* {
+    box-sizing: border-box;
+}
+
+html, body {
+    margin: 0;
+    padding: 0;
+    min-height: 100vh;
+    background-color: var(--bg-canvas);
+    /* Subtle DevFest halftone dot-grid background */
+    background-image: radial-gradient(#CBD5E1 1.25px, transparent 1.25px);
+    background-size: 22px 22px;
+    color: var(--ink-primary);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+}
+
+#root {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
 }
