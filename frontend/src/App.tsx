@@ -1,6 +1,14 @@
-import { useEffect, useMemo, useState } from 'react';
+import { ChangeEvent, DragEvent, useEffect, useMemo, useRef, useState } from 'react';
+import {
+    GetParticipants,
+    GetStoragePath,
+    ImportParticipants,
+    UploadParticipantsFromFile,
+} from '../wailsjs/go/main/App';
+import { main } from '../wailsjs/go/models';
 import {
     BrowserOpenURL,
+    EventsOn,
     WindowFullscreen,
     WindowIsFullscreen,
     WindowUnfullscreen,
@@ -19,28 +27,72 @@ export interface Participant {
 
 type ActiveView = 'stage' | 'settings';
 
+interface FeedbackNotice {
+    type: 'success' | 'error';
+    message: string;
+}
+
+function normalizeParticipants(list: main.Participant[] | null | undefined): Participant[] {
+    if (!Array.isArray(list)) return [];
+    return list.map((p) => ({
+        id: p.id,
+        name: p.name,
+        detail: p.detail,
+        status: (p.status as ParticipantStatus) || 'participant',
+        updatedAt: p.updatedAt,
+    }));
+}
+
 /**
  * DevFest 2026 Raffle App
  * US-1.1: Official GDG DevFest 2026 Brand Identity & Stage Layout Shell
  * US-1.2: View Navigation (Raffle Stage vs. Settings) & Live Status Counters
  * US-1.3: Stage Fullscreen Mode (Window* Runtime) & External Links (BrowserOpenURL)
+ * US-2.1: Upload Participants via Native File Picker or Drag-and-Drop (.csv / .txt)
  */
 function App() {
     const [activeView, setActiveView] = useState<ActiveView>('stage');
-    const [participants] = useState<Participant[]>([]);
+    const [participants, setParticipants] = useState<Participant[]>([]);
     const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
 
-    // Wails Talk Concept: Querying Native Window State on Mount
+    // US-2.1 & US-2.2 Upload and Persistence state
+    const [replaceOnImport, setReplaceOnImport] = useState<boolean>(false);
+    const [isDraggingFile, setIsDraggingFile] = useState<boolean>(false);
+    const [isUploading, setIsUploading] = useState<boolean>(false);
+    const [storagePath, setStoragePath] = useState<string>('');
+    const [feedback, setFeedback] = useState<FeedbackNotice | null>(null);
+    const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+    // Load initial participants & storage path from Go backend & subscribe to Wails "raffle:updated" event
     useEffect(() => {
         WindowIsFullscreen()
             .then(setIsFullscreen)
-            .catch(() => {
-                // Safe fallback when previewing in a standard browser outside Wails
+            .catch(() => {});
+
+        GetParticipants()
+            .then((list) => setParticipants(normalizeParticipants(list)))
+            .catch(() => {});
+
+        GetStoragePath()
+            .then(setStoragePath)
+            .catch(() => {});
+
+        // Wails Talk Concept: Subscribing to Go Backend Events via EventsOn
+        let unsubscribe: (() => void) | undefined;
+        try {
+            unsubscribe = EventsOn('raffle:updated', (updated: main.Participant[]) => {
+                setParticipants(normalizeParticipants(updated));
             });
+        } catch {
+            // Safe fallback outside Wails runtime
+        }
+
+        return () => {
+            if (unsubscribe) unsubscribe();
+        };
     }, []);
 
     // Wails Talk Concept: Controlling the Native OS Window from React
-    // Uses Wails' built-in Window runtime APIs without writing any custom Go code.
     async function handleToggleFullscreen() {
         try {
             const currentlyFullscreen = await WindowIsFullscreen();
@@ -52,7 +104,6 @@ function App() {
                 setIsFullscreen(true);
             }
         } catch {
-            // Fallback for standard browser dev mode
             if (!document.fullscreenElement) {
                 await document.documentElement.requestFullscreen();
                 setIsFullscreen(true);
@@ -64,12 +115,94 @@ function App() {
     }
 
     // Wails Talk Concept: Opening External Links in the OS Default Browser
-    // Regular <a href="..."> would navigate the app's WebView; BrowserOpenURL delegates to the OS.
     function handleOpenExternalLink(url: string) {
         try {
             BrowserOpenURL(url);
         } catch {
             window.open(url, '_blank', 'noopener,noreferrer');
+        }
+    }
+
+    // US-2.1: Native OS File Picker Upload (Calls Go's UploadParticipantsFromFile -> runtime.OpenFileDialog)
+    async function handleNativeFileUpload() {
+        setFeedback(null);
+        setIsUploading(true);
+        try {
+            const beforeCount = participants.length;
+            const updated = await UploadParticipantsFromFile(replaceOnImport);
+            const normalized = normalizeParticipants(updated);
+            setParticipants(normalized);
+
+            if (normalized.length !== beforeCount || replaceOnImport) {
+                setFeedback({
+                    type: 'success',
+                    message: replaceOnImport
+                        ? `Replaced list with ${normalized.length} participants from native file picker.`
+                        : `Loaded participant list (${normalized.length} total participants).`,
+                });
+            }
+        } catch (err) {
+            setFeedback({
+                type: 'error',
+                message: err instanceof Error ? err.message : String(err),
+            });
+        } finally {
+            setIsUploading(false);
+        }
+    }
+
+    // US-2.1: Browser File Input / Drag-and-Drop Upload (Calls Go's ImportParticipants)
+    async function importFileObject(file: File) {
+        setFeedback(null);
+        setIsUploading(true);
+        try {
+            const text = await file.text();
+            const updated = await ImportParticipants(text, replaceOnImport);
+            const normalized = normalizeParticipants(updated);
+            setParticipants(normalized);
+            setFeedback({
+                type: 'success',
+                message: `Successfully imported "${file.name}" (${normalized.length} total participants).`,
+            });
+        } catch (err) {
+            setFeedback({
+                type: 'error',
+                message: err instanceof Error ? err.message : String(err),
+            });
+        } finally {
+            setIsUploading(false);
+            if (fileInputRef.current) {
+                fileInputRef.current.value = '';
+            }
+        }
+    }
+
+    function handleFileInputChange(e: ChangeEvent<HTMLInputElement>) {
+        const file = e.target.files?.[0];
+        if (file) {
+            void importFileObject(file);
+        }
+    }
+
+    function handleDragOver(e: DragEvent<HTMLDivElement>) {
+        e.preventDefault();
+        e.stopPropagation();
+        setIsDraggingFile(true);
+    }
+
+    function handleDragLeave(e: DragEvent<HTMLDivElement>) {
+        e.preventDefault();
+        e.stopPropagation();
+        setIsDraggingFile(false);
+    }
+
+    function handleDrop(e: DragEvent<HTMLDivElement>) {
+        e.preventDefault();
+        e.stopPropagation();
+        setIsDraggingFile(false);
+        const file = e.dataTransfer.files?.[0];
+        if (file) {
+            void importFileObject(file);
         }
     }
 
@@ -186,7 +319,7 @@ function App() {
                             <p className="stage-description">
                                 {counts.eligible === 0
                                     ? 'No eligible participants loaded yet. Open Settings to upload your attendee list and start the raffle!'
-                                    : `${counts.eligible} participants are ready in the pool for the next draw.`}
+                                    : `${counts.eligible} eligible participants are ready in the pool for the next draw.`}
                             </p>
 
                             {counts.eligible === 0 && (
@@ -216,19 +349,126 @@ function App() {
                         <div className="card-body">
                             <span className="stage-tag yellow">&lt;Settings total={participants.length} /&gt;</span>
                             <h2 className="stage-headline">Participants &amp; Settings</h2>
-                            <p className="stage-description">
-                                Upload your DevFest 2026 attendee list (.csv or .txt) and manage participant statuses
-                                (participant, winner, or absent).
-                            </p>
 
-                            <button
-                                type="button"
-                                className="devfest-btn primary"
-                                onClick={() => setActiveView('stage')}
-                            >
-                                <span>🎯</span>
-                                <span>Back to Raffle Stage</span>
-                            </button>
+                            <div className="settings-layout">
+                                {feedback && (
+                                    <div className={`feedback-banner ${feedback.type}`} role="status">
+                                        <span>
+                                            {feedback.type === 'success' ? '✅ ' : '⚠️ '}
+                                            {feedback.message}
+                                        </span>
+                                        <button
+                                            type="button"
+                                            className="banner-dismiss"
+                                            onClick={() => setFeedback(null)}
+                                        >
+                                            Dismiss
+                                        </button>
+                                    </div>
+                                )}
+
+                                {/* US-2.1: Upload Participants Panel */}
+                                <div className="upload-panel">
+                                    <div className="upload-header-row">
+                                        <h3 className="upload-title">
+                                            <span>📥</span>
+                                            <span>Upload Participant List (.csv or .txt)</span>
+                                        </h3>
+
+                                        <div className="import-mode-toggle" role="group" aria-label="Import mode">
+                                            <button
+                                                type="button"
+                                                className={`mode-btn ${!replaceOnImport ? 'active' : ''}`}
+                                                onClick={() => setReplaceOnImport(false)}
+                                            >
+                                                + Append to List
+                                            </button>
+                                            <button
+                                                type="button"
+                                                className={`mode-btn ${replaceOnImport ? 'active' : ''}`}
+                                                onClick={() => setReplaceOnImport(true)}
+                                            >
+                                                ↻ Replace List
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <div className="upload-actions-grid">
+                                        {/* Option 1: Wails Native OS File Dialog */}
+                                        <div className="native-picker-box">
+                                            <div>
+                                                <span className="box-badge">Wails runtime.OpenFileDialog</span>
+                                                <h4 className="box-heading">Native OS File Picker</h4>
+                                                <p className="box-text">
+                                                    Opens the native macOS/Windows/Linux file dialog directly from Go and reads
+                                                    your attendee file from disk.
+                                                </p>
+                                            </div>
+                                            <button
+                                                type="button"
+                                                className="devfest-btn primary"
+                                                onClick={handleNativeFileUpload}
+                                                disabled={isUploading}
+                                            >
+                                                <span>🗂️</span>
+                                                <span>
+                                                    {isUploading
+                                                        ? 'Importing...'
+                                                        : 'Choose .CSV / .TXT via Native Dialog'}
+                                                </span>
+                                            </button>
+                                        </div>
+
+                                        {/* Option 2: Drag & Drop or Browser File Input */}
+                                        <div
+                                            className={`dropzone-box ${isDraggingFile ? 'dragging' : ''}`}
+                                            onDragOver={handleDragOver}
+                                            onDragLeave={handleDragLeave}
+                                            onDrop={handleDrop}
+                                            onClick={() => fileInputRef.current?.click()}
+                                            role="button"
+                                            tabIndex={0}
+                                            onKeyDown={(e) => {
+                                                if (e.key === 'Enter' || e.key === ' ') {
+                                                    e.preventDefault();
+                                                    fileInputRef.current?.click();
+                                                }
+                                            }}
+                                        >
+                                            <span className="box-badge green">Drag &amp; Drop / Browse</span>
+                                            <h4 className="box-heading">Drop .CSV or .TXT File Here</h4>
+                                            <p className="box-text">
+                                                Or click to browse from your computer. New entries default to{' '}
+                                                <strong>participant</strong> status.
+                                            </p>
+                                            <input
+                                                ref={fileInputRef}
+                                                type="file"
+                                                accept=".csv,.txt,text/csv,text/plain"
+                                                className="hidden-file-input"
+                                                onChange={handleFileInputChange}
+                                            />
+                                        </div>
+                                    </div>
+
+                                    <div className="format-hint">
+                                        <span>
+                                            <strong>Supported formats:</strong> One name per line (<code>.txt</code>) or{' '}
+                                            <code>Name, Track / Role</code> columns (<code>.csv</code>).
+                                        </span>
+                                        <span>
+                                            Currently loaded: <strong>{participants.length}</strong> participants
+                                        </span>
+                                    </div>
+
+                                    {storagePath && (
+                                        <div className="persistence-bar" title="Automatic local JSON persistence via Go os.UserConfigDir()">
+                                            <span>💾 Auto-saved locally to disk:</span>
+                                            <code className="persistence-path">{storagePath}</code>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
                         </div>
                     </section>
                 )}
