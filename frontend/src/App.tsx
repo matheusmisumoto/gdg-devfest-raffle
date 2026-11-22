@@ -1,8 +1,11 @@
 import { ChangeEvent, DragEvent, useEffect, useMemo, useRef, useState } from 'react';
 import {
+    ClearParticipants,
     GetParticipants,
     GetStoragePath,
     ImportParticipants,
+    ResetStatuses,
+    UpdateParticipantStatus,
     UploadParticipantsFromFile,
 } from '../wailsjs/go/main/App';
 import { main } from '../wailsjs/go/models';
@@ -26,6 +29,7 @@ export interface Participant {
 }
 
 type ActiveView = 'stage' | 'settings';
+type StatusFilter = 'all' | ParticipantStatus;
 
 interface FeedbackNotice {
     type: 'success' | 'error';
@@ -62,6 +66,10 @@ function App() {
     const [storagePath, setStoragePath] = useState<string>('');
     const [feedback, setFeedback] = useState<FeedbackNotice | null>(null);
     const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+    // US-3.1 Search & Status Filter state
+    const [searchQuery, setSearchQuery] = useState<string>('');
+    const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
 
     // Load initial participants & storage path from Go backend & subscribe to Wails "raffle:updated" event
     useEffect(() => {
@@ -206,6 +214,60 @@ function App() {
         }
     }
 
+    // US-3.2: Manual Status Override for a single participant
+    async function handleStatusChange(participantId: string, newStatus: ParticipantStatus) {
+        setFeedback(null);
+        try {
+            const updated = await UpdateParticipantStatus(participantId, newStatus);
+            setParticipants(normalizeParticipants(updated));
+        } catch (err) {
+            setFeedback({
+                type: 'error',
+                message: err instanceof Error ? err.message : String(err),
+            });
+        }
+    }
+
+    // US-3.2: Reset all participants back to eligible "participant" status (triggers native OS confirmation)
+    async function handleResetAllStatuses() {
+        setFeedback(null);
+        try {
+            const updated = await ResetStatuses();
+            const normalized = normalizeParticipants(updated);
+            setParticipants(normalized);
+            setFeedback({
+                type: 'success',
+                message: 'All participant statuses are ready as eligible participants.',
+            });
+        } catch (err) {
+            setFeedback({
+                type: 'error',
+                message: err instanceof Error ? err.message : String(err),
+            });
+        }
+    }
+
+    // US-3.2: Clear entire participant list (triggers native OS confirmation)
+    async function handleClearAllParticipants() {
+        setFeedback(null);
+        try {
+            const updated = await ClearParticipants();
+            const normalized = normalizeParticipants(updated);
+            setParticipants(normalized);
+            if (normalized.length === 0) {
+                setFeedback({
+                    type: 'success',
+                    message: 'Cleared participant list.',
+                });
+            }
+        } catch (err) {
+            setFeedback({
+                type: 'error',
+                message: err instanceof Error ? err.message : String(err),
+            });
+        }
+    }
+
     // Derive live counts for each participant status
     const counts = useMemo(() => {
         return participants.reduce(
@@ -218,6 +280,22 @@ function App() {
             { eligible: 0, winners: 0, absent: 0 }
         );
     }, [participants]);
+
+    // US-3.1: Filter participants by search query (name or detail) and status pill
+    const filteredParticipants = useMemo(() => {
+        const query = searchQuery.trim().toLowerCase();
+        return participants.filter((p) => {
+            if (statusFilter !== 'all' && p.status !== statusFilter) {
+                return false;
+            }
+            if (!query) {
+                return true;
+            }
+            const matchesName = p.name.toLowerCase().includes(query);
+            const matchesDetail = (p.detail || '').toLowerCase().includes(query);
+            return matchesName || matchesDetail;
+        });
+    }, [participants, searchQuery, statusFilter]);
 
     return (
         <div className="app-shell">
@@ -465,6 +543,179 @@ function App() {
                                         <div className="persistence-bar" title="Automatic local JSON persistence via Go os.UserConfigDir()">
                                             <span>💾 Auto-saved locally to disk:</span>
                                             <code className="persistence-path">{storagePath}</code>
+                                        </div>
+                                    )}
+                                </div>
+
+                                {/* US-3.1: Participant Directory Panel (View, Search & Filter by Status) */}
+                                <div className="directory-panel">
+                                    <div className="directory-header-row">
+                                        <h3 className="directory-title">
+                                            <span>👥</span>
+                                            <span>Participant Directory</span>
+                                        </h3>
+                                        <div className="directory-header-actions">
+                                            <span className="code-pill blue">
+                                                Showing {filteredParticipants.length} of {participants.length}
+                                            </span>
+                                            <button
+                                                type="button"
+                                                className="bulk-action-btn reset"
+                                                onClick={handleResetAllStatuses}
+                                                disabled={
+                                                    participants.length === 0 ||
+                                                    (counts.winners === 0 && counts.absent === 0)
+                                                }
+                                                title="Reset all winners & absent participants back to eligible (Wails runtime.MessageDialog)"
+                                            >
+                                                <span>↺</span>
+                                                <span>Reset All Statuses</span>
+                                            </button>
+                                            <button
+                                                type="button"
+                                                className="bulk-action-btn clear"
+                                                onClick={handleClearAllParticipants}
+                                                disabled={participants.length === 0}
+                                                title="Remove all participants from the list (Wails runtime.MessageDialog)"
+                                            >
+                                                <span>🗑️</span>
+                                                <span>Clear List</span>
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    {/* Search & Status Filter Toolbar */}
+                                    <div className="directory-toolbar">
+                                        <div className="search-box">
+                                            <input
+                                                type="text"
+                                                className="search-input"
+                                                placeholder="Search participants by name or track/role..."
+                                                value={searchQuery}
+                                                onChange={(e) => setSearchQuery(e.target.value)}
+                                                aria-label="Search participants"
+                                            />
+                                            {searchQuery && (
+                                                <button
+                                                    type="button"
+                                                    className="search-clear-btn"
+                                                    onClick={() => setSearchQuery('')}
+                                                    title="Clear search"
+                                                >
+                                                    ✕
+                                                </button>
+                                            )}
+                                        </div>
+
+                                        <div className="filter-pills" role="group" aria-label="Filter by participant status">
+                                            <button
+                                                type="button"
+                                                className={`filter-pill-btn all ${statusFilter === 'all' ? 'active' : ''}`}
+                                                onClick={() => setStatusFilter('all')}
+                                            >
+                                                <span>All</span>
+                                                <span className="filter-count">{participants.length}</span>
+                                            </button>
+                                            <button
+                                                type="button"
+                                                className={`filter-pill-btn participant ${statusFilter === 'participant' ? 'active' : ''}`}
+                                                onClick={() => setStatusFilter('participant')}
+                                            >
+                                                <span>Participant</span>
+                                                <span className="filter-count">{counts.eligible}</span>
+                                            </button>
+                                            <button
+                                                type="button"
+                                                className={`filter-pill-btn winner ${statusFilter === 'winner' ? 'active' : ''}`}
+                                                onClick={() => setStatusFilter('winner')}
+                                            >
+                                                <span>Winner</span>
+                                                <span className="filter-count">{counts.winners}</span>
+                                            </button>
+                                            <button
+                                                type="button"
+                                                className={`filter-pill-btn absent ${statusFilter === 'absent' ? 'active' : ''}`}
+                                                onClick={() => setStatusFilter('absent')}
+                                            >
+                                                <span>Absent</span>
+                                                <span className="filter-count">{counts.absent}</span>
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    {/* Participants Table or Empty State */}
+                                    {participants.length === 0 ? (
+                                        <div className="directory-empty">
+                                            <h4 className="directory-empty-title">No Participants Loaded Yet</h4>
+                                            <p className="directory-empty-text">
+                                                Upload a <code>.csv</code> or <code>.txt</code> attendee list above (such as{' '}
+                                                <code>sample-participants.csv</code>) to view everyone here.
+                                            </p>
+                                        </div>
+                                    ) : filteredParticipants.length === 0 ? (
+                                        <div className="directory-empty">
+                                            <h4 className="directory-empty-title">No Matching Participants</h4>
+                                            <p className="directory-empty-text">
+                                                No participants match your current search or status filter.
+                                            </p>
+                                            <button
+                                                type="button"
+                                                className="devfest-btn secondary"
+                                                onClick={() => {
+                                                    setSearchQuery('');
+                                                    setStatusFilter('all');
+                                                }}
+                                            >
+                                                Reset Filters
+                                            </button>
+                                        </div>
+                                    ) : (
+                                        <div className="table-container">
+                                            <table className="participants-table" aria-label="Participants list">
+                                                <thead>
+                                                    <tr>
+                                                        <th className="col-index">#</th>
+                                                        <th>Participant Name</th>
+                                                        <th>Track / Detail</th>
+                                                        <th>Status</th>
+                                                        <th>Change Status</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    {filteredParticipants.map((p, idx) => (
+                                                        <tr key={p.id}>
+                                                            <td className="col-index">{idx + 1}</td>
+                                                            <td className="participant-name-cell">{p.name}</td>
+                                                            <td className="participant-detail-cell">
+                                                                {p.detail || '—'}
+                                                            </td>
+                                                            <td>
+                                                                <span className={`status-badge ${p.status}`}>
+                                                                    <span className="status-badge-dot" />
+                                                                    <span>{p.status}</span>
+                                                                </span>
+                                                            </td>
+                                                            <td>
+                                                                <select
+                                                                    className="status-select"
+                                                                    value={p.status}
+                                                                    aria-label={`Change status for ${p.name}`}
+                                                                    onChange={(e) =>
+                                                                        handleStatusChange(
+                                                                            p.id,
+                                                                            e.target.value as ParticipantStatus
+                                                                        )
+                                                                    }
+                                                                >
+                                                                    <option value="participant">participant</option>
+                                                                    <option value="winner">winner</option>
+                                                                    <option value="absent">absent</option>
+                                                                </select>
+                                                            </td>
+                                                        </tr>
+                                                    ))}
+                                                </tbody>
+                                            </table>
                                         </div>
                                     )}
                                 </div>

@@ -163,6 +163,128 @@ func (a *App) ImportParticipants(content string, replace bool) ([]Participant, e
 	return snapshot, nil
 }
 
+// UpdateParticipantStatus manually changes an individual participant's status
+// ("participant", "winner", or "absent") and persists the change to disk.
+func (a *App) UpdateParticipantStatus(id string, status string) ([]Participant, error) {
+	targetStatus := ParticipantStatus(strings.ToLower(strings.TrimSpace(status)))
+	switch targetStatus {
+	case StatusParticipant, StatusWinner, StatusAbsent:
+	default:
+		return nil, fmt.Errorf("invalid participant status %q", status)
+	}
+
+	a.mu.Lock()
+	found := false
+	now := time.Now().Format(time.RFC3339)
+	for i := range a.participants {
+		if a.participants[i].ID == id {
+			a.participants[i].Status = targetStatus
+			a.participants[i].UpdatedAt = now
+			found = true
+			break
+		}
+	}
+	if !found {
+		a.mu.Unlock()
+		return nil, fmt.Errorf("participant with id %q not found", id)
+	}
+
+	if err := a.saveToDiskLocked(); err != nil {
+		a.mu.Unlock()
+		return nil, fmt.Errorf("failed to persist status change: %w", err)
+	}
+
+	snapshot := make([]Participant, len(a.participants))
+	copy(snapshot, a.participants)
+	a.mu.Unlock()
+
+	a.emitParticipantsUpdated(snapshot)
+	return snapshot, nil
+}
+
+// ResetStatuses resets all participants back to "participant" status after confirming
+// via a native OS confirmation dialog (runtime.MessageDialog).
+func (a *App) ResetStatuses() ([]Participant, error) {
+	if a.ctx != nil {
+		confirmed, err := a.confirmAction(
+			"Reset All Participant Statuses?",
+			"This will reset all winners and absent attendees back to eligible 'participant' status.",
+			"Reset Statuses",
+		)
+		if err != nil {
+			return nil, err
+		}
+		if !confirmed {
+			return a.GetParticipants(), nil
+		}
+	}
+
+	a.mu.Lock()
+	now := time.Now().Format(time.RFC3339)
+	for i := range a.participants {
+		a.participants[i].Status = StatusParticipant
+		a.participants[i].UpdatedAt = now
+	}
+
+	if err := a.saveToDiskLocked(); err != nil {
+		a.mu.Unlock()
+		return nil, fmt.Errorf("failed to persist reset statuses: %w", err)
+	}
+
+	snapshot := make([]Participant, len(a.participants))
+	copy(snapshot, a.participants)
+	a.mu.Unlock()
+
+	a.emitParticipantsUpdated(snapshot)
+	return snapshot, nil
+}
+
+// ClearParticipants removes all participants after confirming via a native OS dialog.
+func (a *App) ClearParticipants() ([]Participant, error) {
+	if a.ctx != nil {
+		confirmed, err := a.confirmAction(
+			"Clear Entire Participant List?",
+			"This will remove all participants from the raffle list. You can re-import a CSV or TXT file at any time.",
+			"Clear List",
+		)
+		if err != nil {
+			return nil, err
+		}
+		if !confirmed {
+			return a.GetParticipants(), nil
+		}
+	}
+
+	a.mu.Lock()
+	a.participants = []Participant{}
+	if err := a.saveToDiskLocked(); err != nil {
+		a.mu.Unlock()
+		return nil, fmt.Errorf("failed to persist cleared list: %w", err)
+	}
+	snapshot := []Participant{}
+	a.mu.Unlock()
+
+	a.emitParticipantsUpdated(snapshot)
+	return snapshot, nil
+}
+
+// confirmAction displays a native OS QuestionDialog using the Wails runtime.
+func (a *App) confirmAction(title, message, confirmLabel string) (bool, error) {
+	resp, err := runtime.MessageDialog(a.ctx, runtime.MessageDialogOptions{
+		Type:          runtime.QuestionDialog,
+		Title:         title,
+		Message:       message,
+		Buttons:       []string{confirmLabel, "Cancel"},
+		DefaultButton: confirmLabel,
+		CancelButton:  "Cancel",
+	})
+	if err != nil {
+		return false, fmt.Errorf("failed to open confirmation dialog: %w", err)
+	}
+	// On macOS, custom Buttons returns the clicked button label; on Windows/Linux QuestionDialog returns "Yes"/"No"
+	return resp == confirmLabel || resp == "Yes" || resp == "Ok", nil
+}
+
 // Wails Talk Concept #8: Native OS Filesystem Persistence
 // Uses os.UserConfigDir() so raffle progress survives app restarts without an external DB.
 func defaultStoragePath() string {
