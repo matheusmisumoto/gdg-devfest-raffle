@@ -6,6 +6,10 @@ export function ClearParticipants() {
   return window['go']['main']['App']['ClearParticipants']();
 }
 
+export function DrawWinner() {
+  return window['go']['main']['App']['DrawWinner']();
+}
+
 export function GetParticipants() {
   return window['go']['main']['App']['GetParticipants']();
 }

@@ -135,3 +135,50 @@ func TestUpdateResetAndClearParticipants(t *testing.T) {
 		t.Errorf("expected 0 participants after clear, got %d", len(afterClear))
 	}
 }
+
+func TestDrawWinner_ExcludesWinnersAndAbsent(t *testing.T) {
+	storageFile := filepath.Join(t.TempDir(), "participants.json")
+	app := NewAppWithStorage(storageFile)
+
+	list, err := app.ImportParticipants("Ada Lovelace,AI\nGrace Hopper,Cloud\nAlan Turing,Security", true)
+	if err != nil {
+		t.Fatalf("unexpected error importing participants: %v", err)
+	}
+
+	// Mark Grace Hopper as absent beforehand so only Ada and Alan are eligible
+	if _, err := app.UpdateParticipantStatus(list[1].ID, "absent"); err != nil {
+		t.Fatalf("unexpected error marking participant absent: %v", err)
+	}
+
+	drawnIDs := make(map[string]bool)
+
+	// Round 1 draw
+	w1, err := app.DrawWinner()
+	if err != nil {
+		t.Fatalf("expected winner on round 1, got error: %v", err)
+	}
+	if w1.Status != StatusWinner {
+		t.Errorf("expected drawn participant status %q, got %q", StatusWinner, w1.Status)
+	}
+	if w1.ID == list[1].ID {
+		t.Fatalf("absent participant Grace Hopper should never be drawn")
+	}
+	drawnIDs[w1.ID] = true
+
+	// Round 2 draw
+	w2, err := app.DrawWinner()
+	if err != nil {
+		t.Fatalf("expected winner on round 2, got error: %v", err)
+	}
+	if w2.ID == list[1].ID {
+		t.Fatalf("absent participant Grace Hopper should never be drawn")
+	}
+	if drawnIDs[w2.ID] {
+		t.Fatalf("previous winner %s should not be drawn again", w2.Name)
+	}
+
+	// Round 3 draw: pool is now exhausted (2 winners + 1 absent)
+	if _, err := app.DrawWinner(); err == nil {
+		t.Fatalf("expected error when no eligible participants remain, got nil")
+	}
+}

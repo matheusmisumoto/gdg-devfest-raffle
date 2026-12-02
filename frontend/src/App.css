@@ -356,6 +356,156 @@
     color: #FFFFFF;
 }
 
+.devfest-btn.draw-cta {
+    font-size: 1.2rem;
+    padding: 0.95rem 2.1rem;
+    border-radius: 16px;
+    background: var(--google-blue);
+    color: #FFFFFF;
+    box-shadow: var(--shadow-md);
+}
+
+.devfest-btn.draw-cta:hover:not(:disabled) {
+    transform: translate(-2px, -2px);
+    box-shadow: var(--shadow-lg);
+}
+
+/* Raffle Stage Slot-Reel & Winner Card (US-4.1) */
+.raffle-stage-box {
+    width: 100%;
+    max-width: 780px;
+    background: var(--bg-canvas);
+    border: var(--border-ink);
+    border-radius: 18px;
+    padding: 2rem 1.75rem;
+    box-shadow: var(--shadow-md);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+    transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.raffle-stage-box.rolling {
+    background: var(--pastel-blue);
+}
+
+.raffle-stage-box.winner-revealed {
+    background: var(--pastel-yellow);
+    animation: winnerPop 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes winnerPop {
+    0% {
+        transform: scale(0.96);
+    }
+    60% {
+        transform: scale(1.02);
+    }
+    100% {
+        transform: scale(1);
+    }
+}
+
+.reel-status-pill {
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 0.28rem 0.85rem;
+    border-radius: 999px;
+    border: 1.5px solid var(--ink-primary);
+    background: var(--bg-surface);
+    box-shadow: 2px 2px 0px var(--ink-primary);
+}
+
+.reel-status-pill.winner {
+    background: var(--pastel-green);
+}
+
+.reel-name {
+    font-size: clamp(2.1rem, 4.5vw, 3.4rem);
+    font-weight: 900;
+    letter-spacing: -0.03em;
+    line-height: 1.1;
+    color: var(--ink-primary);
+    margin: 0.35rem 0 0.1rem;
+    word-break: break-word;
+}
+
+.reel-detail {
+    font-family: var(--font-mono);
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: var(--ink-secondary);
+    background: var(--bg-surface);
+    border: 1.5px solid var(--ink-primary);
+    border-radius: 999px;
+    padding: 0.25rem 0.9rem;
+    margin: 0;
+}
+
+.stage-actions-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.9rem;
+    flex-wrap: wrap;
+    margin-top: 0.35rem;
+}
+
+.session-history {
+    width: 100%;
+    max-width: 780px;
+    margin-top: 0.5rem;
+    padding-top: 1.1rem;
+    border-top: 2px dashed #CBD5E1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.65rem;
+}
+
+.session-history-label {
+    font-family: var(--font-mono);
+    font-size: 0.76rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--ink-secondary);
+}
+
+.session-history-chips {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.history-chip {
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    font-weight: 700;
+    padding: 0.3rem 0.75rem;
+    border-radius: 999px;
+    border: 1.5px solid var(--ink-primary);
+    box-shadow: 2px 2px 0px var(--ink-primary);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.history-chip.winner {
+    background: var(--pastel-green);
+}
+
+.history-chip.absent {
+    background: var(--pastel-red);
+    text-decoration: line-through;
+}
+
 .devfest-btn:disabled {
     opacity: 0.55;
     cursor: not-allowed;

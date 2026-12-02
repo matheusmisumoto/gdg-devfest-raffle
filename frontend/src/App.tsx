@@ -1,6 +1,7 @@
 import { ChangeEvent, DragEvent, useEffect, useMemo, useRef, useState } from 'react';
 import {
     ClearParticipants,
+    DrawWinner,
     GetParticipants,
     GetStoragePath,
     ImportParticipants,
@@ -71,6 +72,13 @@ function App() {
     const [searchQuery, setSearchQuery] = useState<string>('');
     const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
 
+    // US-4.1 Name Randomizer Stage state
+    const [isDrawing, setIsDrawing] = useState<boolean>(false);
+    const [rollingParticipant, setRollingParticipant] = useState<Participant | null>(null);
+    const [currentWinnerId, setCurrentWinnerId] = useState<string | null>(null);
+    const [roundHistoryIds, setRoundHistoryIds] = useState<string[]>([]);
+    const drawTimersRef = useRef<number[]>([]);
+
     // Load initial participants & storage path from Go backend & subscribe to Wails "raffle:updated" event
     useEffect(() => {
         WindowIsFullscreen()
@@ -97,6 +105,7 @@ function App() {
 
         return () => {
             if (unsubscribe) unsubscribe();
+            drawTimersRef.current.forEach((id) => window.clearTimeout(id));
         };
     }, []);
 
@@ -255,12 +264,75 @@ function App() {
             const normalized = normalizeParticipants(updated);
             setParticipants(normalized);
             if (normalized.length === 0) {
+                setCurrentWinnerId(null);
+                setRoundHistoryIds([]);
                 setFeedback({
                     type: 'success',
                     message: 'Cleared participant list.',
                 });
             }
         } catch (err) {
+            setFeedback({
+                type: 'error',
+                message: err instanceof Error ? err.message : String(err),
+            });
+        }
+    }
+
+    // US-4.1: Trigger Name Randomizer with slot-reel shuffle animation
+    async function handleDrawWinner() {
+        const eligiblePool = participants.filter((p) => p.status === 'participant');
+        if (isDrawing || eligiblePool.length === 0) {
+            return;
+        }
+
+        setFeedback(null);
+        setIsDrawing(true);
+        setCurrentWinnerId(null);
+        drawTimersRef.current.forEach((id) => window.clearTimeout(id));
+        drawTimersRef.current = [];
+
+        try {
+            // Call Go's crypto/rand DrawWinner() via Wails binding
+            const drawn = await DrawWinner();
+            const winner: Participant = {
+                id: drawn.id,
+                name: drawn.name,
+                detail: drawn.detail,
+                status: (drawn.status as ParticipantStatus) || 'winner',
+                updatedAt: drawn.updatedAt,
+            };
+
+            // Build easing slot-reel delays (~1.75s total) cycling through eligible names
+            const stepDelays = [
+                55, 55, 60, 65, 70, 75, 85, 95, 110, 125, 145, 170, 205, 245, 290,
+            ];
+            let cumulative = 0;
+
+            stepDelays.forEach((delay, index) => {
+                cumulative += delay;
+                const timerId = window.setTimeout(() => {
+                    const pick =
+                        eligiblePool[(index + Math.floor(Math.random() * eligiblePool.length)) % eligiblePool.length];
+                    setRollingParticipant(pick);
+                }, cumulative);
+                drawTimersRef.current.push(timerId);
+            });
+
+            const revealTimerId = window.setTimeout(async () => {
+                setRollingParticipant(null);
+                setCurrentWinnerId(winner.id);
+                setRoundHistoryIds((prev) => [winner.id, ...prev.filter((id) => id !== winner.id)]);
+                setIsDrawing(false);
+
+                const refreshed = await GetParticipants();
+                setParticipants(normalizeParticipants(refreshed));
+            }, cumulative + 180);
+
+            drawTimersRef.current.push(revealTimerId);
+        } catch (err) {
+            setIsDrawing(false);
+            setRollingParticipant(null);
             setFeedback({
                 type: 'error',
                 message: err instanceof Error ? err.message : String(err),
@@ -280,6 +352,25 @@ function App() {
             { eligible: 0, winners: 0, absent: 0 }
         );
     }, [participants]);
+
+    // Active round winner & drawn history resolved against live participant statuses
+    const currentWinner = useMemo(
+        () => participants.find((p) => p.id === currentWinnerId) || null,
+        [participants, currentWinnerId]
+    );
+
+    const drawnHistory = useMemo(() => {
+        const fromSession = roundHistoryIds
+            .map((id) => participants.find((p) => p.id === id))
+            .filter((p): p is Participant => Boolean(p && p.status !== 'participant'));
+
+        // Include any persisted winners/absent from disk not yet in session order
+        const seenIds = new Set(fromSession.map((p) => p.id));
+        const fromDisk = participants.filter(
+            (p) => p.status !== 'participant' && !seenIds.has(p.id)
+        );
+        return [...fromSession, ...fromDisk];
+    }, [participants, roundHistoryIds]);
 
     // US-3.1: Filter participants by search query (name or detail) and status pill
     const filteredParticipants = useMemo(() => {
@@ -392,23 +483,125 @@ function App() {
                         </div>
 
                         <div className="card-body">
-                            <span className="stage-tag">&lt;RaffleStage eligible={counts.eligible} /&gt;</span>
+                            <span className="stage-tag">
+                                &lt;RaffleStage eligible={counts.eligible} winners={counts.winners} /&gt;
+                            </span>
                             <h2 className="stage-headline">DevFest 2026 Raffle Stage</h2>
-                            <p className="stage-description">
-                                {counts.eligible === 0
-                                    ? 'No eligible participants loaded yet. Open Settings to upload your attendee list and start the raffle!'
-                                    : `${counts.eligible} eligible participants are ready in the pool for the next draw.`}
-                            </p>
 
-                            {counts.eligible === 0 && (
-                                <button
-                                    type="button"
-                                    className="devfest-btn secondary"
-                                    onClick={() => setActiveView('settings')}
-                                >
-                                    <span>📂</span>
-                                    <span>Go to Settings to Upload Participants</span>
-                                </button>
+                            {feedback && (
+                                <div className={`feedback-banner ${feedback.type}`} role="status">
+                                    <span>
+                                        {feedback.type === 'success' ? '✅ ' : '⚠️ '}
+                                        {feedback.message}
+                                    </span>
+                                    <button
+                                        type="button"
+                                        className="banner-dismiss"
+                                        onClick={() => setFeedback(null)}
+                                    >
+                                        Dismiss
+                                    </button>
+                                </div>
+                            )}
+
+                            {/* US-4.1: Name Randomizer Stage Display */}
+                            {isDrawing && rollingParticipant ? (
+                                <div className="raffle-stage-box rolling" aria-live="polite">
+                                    <span className="reel-status-pill">🎲 Randomizing...</span>
+                                    <div className="reel-name">{rollingParticipant.name}</div>
+                                    {rollingParticipant.detail && (
+                                        <p className="reel-detail">{rollingParticipant.detail}</p>
+                                    )}
+                                </div>
+                            ) : currentWinner && currentWinner.status === 'winner' ? (
+                                <div className="raffle-stage-box winner-revealed" aria-live="polite">
+                                    <span className="reel-status-pill winner">🎉 Round Winner!</span>
+                                    <div className="reel-name">{currentWinner.name}</div>
+                                    {currentWinner.detail && (
+                                        <p className="reel-detail">{currentWinner.detail}</p>
+                                    )}
+                                </div>
+                            ) : (
+                                <div className="raffle-stage-box">
+                                    <span className="reel-status-pill">
+                                        {participants.length === 0
+                                            ? 'Awaiting Participant List'
+                                            : counts.eligible === 0
+                                            ? 'All Rounds Completed'
+                                            : 'Ready to Draw'}
+                                    </span>
+                                    <p className="stage-description">
+                                        {participants.length === 0
+                                            ? 'No participants loaded yet. Open Settings to upload your attendee list and start the raffle!'
+                                            : counts.eligible === 0
+                                            ? 'No eligible participants left in the pool. You can reset statuses in Settings to run another raffle.'
+                                            : `${counts.eligible} eligible ${
+                                                  counts.eligible === 1 ? 'participant is' : 'participants are'
+                                              } in the pool for the next draw.`}
+                                    </p>
+                                </div>
+                            )}
+
+                            {/* Stage CTA Actions */}
+                            <div className="stage-actions-row">
+                                {participants.length === 0 ? (
+                                    <button
+                                        type="button"
+                                        className="devfest-btn secondary"
+                                        onClick={() => setActiveView('settings')}
+                                    >
+                                        <span>📂</span>
+                                        <span>Go to Settings to Upload Participants</span>
+                                    </button>
+                                ) : (
+                                    <button
+                                        type="button"
+                                        className="devfest-btn draw-cta"
+                                        onClick={handleDrawWinner}
+                                        disabled={isDrawing || counts.eligible === 0}
+                                    >
+                                        <span>🎰</span>
+                                        <span>
+                                            {isDrawing
+                                                ? 'Drawing Winner...'
+                                                : currentWinner
+                                                ? 'Draw Next Round Winner'
+                                                : 'Draw Winner'}
+                                        </span>
+                                    </button>
+                                )}
+
+                                {participants.length > 0 && counts.eligible === 0 && !isDrawing && (
+                                    <button
+                                        type="button"
+                                        className="devfest-btn secondary"
+                                        onClick={() => setActiveView('settings')}
+                                    >
+                                        <span>⚙️</span>
+                                        <span>Manage / Reset in Settings</span>
+                                    </button>
+                                )}
+                            </div>
+
+                            {/* Session Winners Strip */}
+                            {drawnHistory.length > 0 && (
+                                <div className="session-history" aria-label="Previous round results">
+                                    <span className="session-history-label">
+                                        Round History ({drawnHistory.length})
+                                    </span>
+                                    <div className="session-history-chips">
+                                        {drawnHistory.map((item) => (
+                                            <span
+                                                key={item.id}
+                                                className={`history-chip ${item.status}`}
+                                                title={`Status: ${item.status}`}
+                                            >
+                                                <span>{item.status === 'winner' ? '🏆' : '🚫'}</span>
+                                                <span>{item.name}</span>
+                                            </span>
+                                        ))}
+                                    </div>
+                                </div>
                             )}
                         </div>
                     </section>

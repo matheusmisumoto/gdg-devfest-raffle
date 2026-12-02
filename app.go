@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math/big"
 	"os"
 	"path/filepath"
 	"strings"
@@ -161,6 +162,50 @@ func (a *App) ImportParticipants(content string, replace bool) ([]Participant, e
 
 	a.emitParticipantsUpdated(snapshot)
 	return snapshot, nil
+}
+
+// DrawWinner selects a random participant among those with status "participant",
+// updates their status to "winner", persists to disk, and returns the drawn winner.
+// Neither "winner" nor "absent" participants are eligible for future rounds.
+//
+// Wails Talk Concept #5: Go Standard Library Power (crypto/rand) + Typed Struct Return
+func (a *App) DrawWinner() (*Participant, error) {
+	a.mu.Lock()
+
+	eligibleIndices := make([]int, 0, len(a.participants))
+	for i, p := range a.participants {
+		if p.Status == StatusParticipant {
+			eligibleIndices = append(eligibleIndices, i)
+		}
+	}
+
+	if len(eligibleIndices) == 0 {
+		a.mu.Unlock()
+		return nil, errors.New("no eligible participants remaining in the pool")
+	}
+
+	randomPick, err := rand.Int(rand.Reader, big.NewInt(int64(len(eligibleIndices))))
+	if err != nil {
+		a.mu.Unlock()
+		return nil, fmt.Errorf("failed to generate random draw: %w", err)
+	}
+
+	winnerIdx := eligibleIndices[randomPick.Int64()]
+	a.participants[winnerIdx].Status = StatusWinner
+	a.participants[winnerIdx].UpdatedAt = time.Now().Format(time.RFC3339)
+	winner := a.participants[winnerIdx]
+
+	if err := a.saveToDiskLocked(); err != nil {
+		a.mu.Unlock()
+		return nil, fmt.Errorf("failed to persist drawn winner: %w", err)
+	}
+
+	snapshot := make([]Participant, len(a.participants))
+	copy(snapshot, a.participants)
+	a.mu.Unlock()
+
+	a.emitParticipantsUpdated(snapshot)
+	return &winner, nil
 }
 
 // UpdateParticipantStatus manually changes an individual participant's status

@@ -4,6 +4,8 @@ import {main} from '../models';
 
 export function ClearParticipants():Promise<Array<main.Participant>>;
 
+export function DrawWinner():Promise<main.Participant>;
+
 export function GetParticipants():Promise<Array<main.Participant>>;
 
 export function GetStoragePath():Promise<string>;
