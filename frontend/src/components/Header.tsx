@@ -34,7 +34,6 @@ export function Header({
                     <div className="brand-titles">
                         <div className="brand-title-row">
                             <h1 className="brand-name">DevFest</h1>
-                            <span className="year-pill">2026</span>
                         </div>
                         <p className="brand-subtitle">Google Developer Groups • Live Event Raffle</p>
                     </div>

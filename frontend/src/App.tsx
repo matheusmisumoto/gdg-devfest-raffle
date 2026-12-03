@@ -64,6 +64,7 @@ function App() {
     const drawTimersRef = useRef<number[]>([]);
     const fullscreenSyncTimersRef = useRef<number[]>([]);
     const fullscreenTransitionUntilRef = useRef<number>(0);
+    const mainScrollRef = useRef<HTMLElement | null>(null);
     const menuActionsRef = useRef<{
         drawWinner: () => void;
         importFile: () => void;
@@ -474,6 +475,10 @@ function App() {
         return [...fromSession, ...fromDisk];
     }, [participants, roundHistoryIds, isDrawing, pendingWinnerId]);
 
+    useEffect(() => {
+        mainScrollRef.current?.scrollTo({ top: 0 });
+    }, [activeView]);
+
     return (
         <div className="app-shell">
             <Header
@@ -484,7 +489,7 @@ function App() {
             />
 
             {/* Main Content Area: Switches between Raffle Stage and Settings */}
-            <main className="stage-main">
+            <main ref={mainScrollRef} className="stage-main">
                 {activeView === 'stage' ? (
                     <section className="devfest-card" aria-label="Raffle Stage">
                         <div className="card-window-bar">
@@ -501,7 +506,7 @@ function App() {
                             <span className="stage-tag">
                                 &lt;RaffleStage eligible={counts.eligible} winners={counts.winners} /&gt;
                             </span>
-                            <h2 className="stage-headline">DevFest 2026 Raffle Stage</h2>
+                            <h2 className="stage-headline">DevFest Raffle Stage</h2>
 
                             {feedback && (
                                 <div className={`feedback-banner ${feedback.type}`} role="status">

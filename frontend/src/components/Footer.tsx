@@ -12,8 +12,6 @@ function openExternalLink(url: string) {
 export function Footer() {
     return (
         <footer className="devfest-footer">
-            <span>Google Developer Groups • DevFest 2026</span>
-
             <div className="shortcut-hints" aria-label="Native menu keyboard shortcuts">
                 <span className="shortcut-chip">
                     <kbd>⌘/Ctrl+D</kbd> Draw

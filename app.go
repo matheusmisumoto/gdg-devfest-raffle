@@ -66,6 +66,7 @@ func NewAppWithStorage(storagePath string) *App {
 // so we can call Wails runtime methods (native dialogs, events, window controls).
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
+	setRuntimeAppIcon(appIcon)
 }
 
 // GetStoragePath returns the local filesystem path where participants.json is persisted.
@@ -330,6 +331,7 @@ func (a *App) confirmAction(title, message, confirmLabel string) (bool, error) {
 		Buttons:       []string{confirmLabel, "Cancel"},
 		DefaultButton: confirmLabel,
 		CancelButton:  "Cancel",
+		Icon:          appIcon,
 	})
 	if err != nil {
 		return false, fmt.Errorf("failed to open confirmation dialog: %w", err)

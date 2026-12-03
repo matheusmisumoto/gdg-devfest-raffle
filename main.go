@@ -9,6 +9,7 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/menu/keys"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
+	"github.com/wailsapp/wails/v2/pkg/options/mac"
 	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
@@ -18,6 +19,9 @@ import (
 //
 //go:embed all:frontend/dist
 var assets embed.FS
+
+//go:embed build/appicon.png
+var appIcon []byte
 
 func main() {
 	// Create an instance of the app structure
@@ -42,6 +46,13 @@ func main() {
 		BackgroundColour: &options.RGBA{R: 248, G: 249, B: 250, A: 1},
 		// OnStartup passes the runtime context.Context so Go can invoke native OS APIs
 		OnStartup: app.startup,
+		Mac: &mac.Options{
+			About: &mac.AboutInfo{
+				Title:   "DevFest 2026 Raffle",
+				Message: "Live stage raffle desktop application for DevFest 2026 • Google Developer Groups (GDG)\n\nCopyright © 2026 Matheus Misumoto",
+				Icon:    appIcon,
+			},
+		},
 		Bind: []interface{}{
 			app,
 		},

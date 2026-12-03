@@ -70,7 +70,8 @@
 html, body {
     margin: 0;
     padding: 0;
-    min-height: 100vh;
+    height: 100vh;
+    overflow: hidden;
     background-color: var(--bg-canvas);
     /* Subtle DevFest halftone dot-grid background */
     background-image: radial-gradient(#CBD5E1 1.25px, transparent 1.25px);
@@ -81,7 +82,8 @@ html, body {
 }
 
 #root {
-    min-height: 100vh;
+    height: 100vh;
+    overflow: hidden;
     display: flex;
     flex-direction: column;
 }
