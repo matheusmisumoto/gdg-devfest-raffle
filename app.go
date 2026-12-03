@@ -34,7 +34,6 @@ const (
 type Participant struct {
 	ID        string            `json:"id"`
 	Name      string            `json:"name"`
-	Detail    string            `json:"detail,omitempty"` // Optional track/role/email from CSV column 2
 	Status    ParticipantStatus `json:"status"`
 	UpdatedAt string            `json:"updatedAt"`
 }
@@ -140,10 +139,10 @@ func (a *App) ImportParticipants(content string, replace bool) ([]Participant, e
 	} else {
 		existingKeys := make(map[string]bool, len(a.participants))
 		for _, p := range a.participants {
-			existingKeys[participantDedupeKey(p.Name, p.Detail)] = true
+			existingKeys[participantDedupeKey(p.Name)] = true
 		}
 		for _, p := range parsed {
-			key := participantDedupeKey(p.Name, p.Detail)
+			key := participantDedupeKey(p.Name)
 			if !existingKeys[key] {
 				existingKeys[key] = true
 				a.participants = append(a.participants, p)
@@ -405,7 +404,7 @@ func (a *App) emitParticipantsUpdated(participants []Participant) {
 	}
 }
 
-// parseParticipantsContent parses either CSV ("Name,Detail") or plain TXT ("Name" per line).
+// parseParticipantsContent parses CSV or plain TXT content using one participant name per row.
 func parseParticipantsContent(content string) ([]Participant, error) {
 	trimmed := strings.TrimSpace(strings.TrimPrefix(content, "\ufeff"))
 	if trimmed == "" {
@@ -444,17 +443,12 @@ func parseParticipantsContent(content string) ([]Participant, error) {
 			continue
 		}
 
-		detail := ""
-		if len(record) > 1 {
-			detail = strings.TrimSpace(record[1])
-		}
-
 		// Automatically skip header row if present on the first non-empty line
-		if len(results) == 0 && isHeaderRow(name, detail) {
+		if len(results) == 0 && isHeaderRow(name) {
 			continue
 		}
 
-		key := participantDedupeKey(name, detail)
+		key := participantDedupeKey(name)
 		if seen[key] {
 			continue
 		}
@@ -463,7 +457,6 @@ func parseParticipantsContent(content string) ([]Participant, error) {
 		results = append(results, Participant{
 			ID:        generateParticipantID(),
 			Name:      name,
-			Detail:    detail,
 			Status:    StatusParticipant,
 			UpdatedAt: now,
 		})
@@ -472,9 +465,8 @@ func parseParticipantsContent(content string) ([]Participant, error) {
 	return results, nil
 }
 
-func isHeaderRow(firstCol, secondCol string) bool {
+func isHeaderRow(firstCol string) bool {
 	f := strings.ToLower(strings.TrimSpace(firstCol))
-	s := strings.ToLower(strings.TrimSpace(secondCol))
 
 	headerFirstCols := map[string]bool{
 		"name":             true,
@@ -485,17 +477,11 @@ func isHeaderRow(firstCol, secondCol string) bool {
 		"attendee":         true,
 		"nome":             true,
 	}
-	if headerFirstCols[f] {
-		return true
-	}
-	if f == "id" && (s == "name" || s == "participant") {
-		return true
-	}
-	return false
+	return headerFirstCols[f]
 }
 
-func participantDedupeKey(name, detail string) string {
-	return strings.ToLower(strings.TrimSpace(name)) + "|" + strings.ToLower(strings.TrimSpace(detail))
+func participantDedupeKey(name string) string {
+	return strings.ToLower(strings.TrimSpace(name))
 }
 
 func generateParticipantID() string {

@@ -1,27 +1,26 @@
-Name,Track / Role
-Ada Lovelace,AI & Machine Learning
-Grace Hopper,Cloud & Infrastructure
-Alan Turing,Security & Privacy
-Margaret Hamilton,Flight Software & Reliability
-Katherine Johnson,Data Science & Analytics
-Tim Berners-Lee,Web Platform & Standards
-Linus Torvalds,Systems & Open Source
-Barbara Liskov,Distributed Systems
-Donald Knuth,Algorithms & Go
-Radia Perlman,Networking & Cloud
-Guido van Rossum,Developer Experience
-Adele Goldberg,UI & Design Systems
-Ken Thompson,Go & Systems Programming
-Rob Pike,Go Concurrency & Tooling
-Kelsey Hightower,Kubernetes & Cloud Native
-Frances Allen,Compilers & Performance
-John McCarthy,Agentic AI & Reasoning
-Leslie Lamport,Consensus & Distributed State
-Shafi Goldwasser,Cryptography & Zero Knowledge
-Jeff Dean,Large Scale AI Systems
-Sanjay Ghemawat,Distributed Storage
-Carol Shaw,Interactive Graphics
-Hedy Lamarr,Wireless & IoT
-Claude Shannon,Information Theory
-Edsger Dijkstra,Software Engineering
-
+Name
+Ada Lovelace
+Grace Hopper
+Alan Turing
+Margaret Hamilton
+Katherine Johnson
+Tim Berners-Lee
+Linus Torvalds
+Barbara Liskov
+Donald Knuth
+Radia Perlman
+Guido van Rossum
+Adele Goldberg
+Ken Thompson
+Rob Pike
+Kelsey Hightower
+Frances Allen
+John McCarthy
+Leslie Lamport
+Shafi Goldwasser
+Jeff Dean
+Sanjay Ghemawat
+Carol Shaw
+Hedy Lamarr
+Claude Shannon
+Edsger Dijkstra

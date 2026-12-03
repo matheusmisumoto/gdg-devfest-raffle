@@ -25,7 +25,6 @@ export type ParticipantStatus = 'participant' | 'winner' | 'absent';
 export interface Participant {
     id: string;
     name: string;
-    detail?: string;
     status: ParticipantStatus;
     updatedAt: string;
 }
@@ -43,7 +42,6 @@ function normalizeParticipants(list: main.Participant[] | null | undefined): Par
     return list.map((p) => ({
         id: p.id,
         name: p.name,
-        detail: p.detail,
         status: (p.status as ParticipantStatus) || 'participant',
         updatedAt: p.updatedAt,
     }));
@@ -331,7 +329,6 @@ function App() {
             const winner: Participant = {
                 id: drawn.id,
                 name: drawn.name,
-                detail: drawn.detail,
                 status: (drawn.status as ParticipantStatus) || 'winner',
                 updatedAt: drawn.updatedAt,
             };
@@ -444,7 +441,7 @@ function App() {
         return [...fromSession, ...fromDisk];
     }, [participants, roundHistoryIds]);
 
-    // US-3.1: Filter participants by search query (name or detail) and status pill
+    // US-3.1: Filter participants by search query (name) and status pill
     const filteredParticipants = useMemo(() => {
         const query = searchQuery.trim().toLowerCase();
         return participants.filter((p) => {
@@ -454,9 +451,7 @@ function App() {
             if (!query) {
                 return true;
             }
-            const matchesName = p.name.toLowerCase().includes(query);
-            const matchesDetail = (p.detail || '').toLowerCase().includes(query);
-            return matchesName || matchesDetail;
+            return p.name.toLowerCase().includes(query);
         });
     }, [participants, searchQuery, statusFilter]);
 
@@ -581,17 +576,11 @@ function App() {
                                 <div className="raffle-stage-box rolling" aria-live="polite">
                                     <span className="reel-status-pill">🎲 Randomizing...</span>
                                     <div className="reel-name">{rollingParticipant.name}</div>
-                                    {rollingParticipant.detail && (
-                                        <p className="reel-detail">{rollingParticipant.detail}</p>
-                                    )}
                                 </div>
                             ) : currentWinner && currentWinner.status === 'winner' ? (
                                 <div className="raffle-stage-box winner-revealed" aria-live="polite">
                                     <span className="reel-status-pill winner">🎉 Round Winner!</span>
                                     <div className="reel-name">{currentWinner.name}</div>
-                                    {currentWinner.detail && (
-                                        <p className="reel-detail">{currentWinner.detail}</p>
-                                    )}
                                 </div>
                             ) : currentWinner && currentWinner.status === 'absent' ? (
                                 <div className="raffle-stage-box absent-revealed" aria-live="polite">
@@ -822,8 +811,8 @@ function App() {
 
                                     <div className="format-hint">
                                         <span>
-                                            <strong>Supported formats:</strong> One name per line (<code>.txt</code>) or{' '}
-                                            <code>Name, Track / Role</code> columns (<code>.csv</code>).
+                                            <strong>Supported formats:</strong> One participant name per line (
+                                            <code>.txt</code> or <code>.csv</code>).
                                         </span>
                                         <span>
                                             Currently loaded: <strong>{participants.length}</strong> participants
@@ -881,7 +870,7 @@ function App() {
                                             <input
                                                 type="text"
                                                 className="search-input"
-                                                placeholder="Search participants by name or track/role..."
+                                                placeholder="Search participants by name..."
                                                 value={searchQuery}
                                                 onChange={(e) => setSearchQuery(e.target.value)}
                                                 aria-label="Search participants"
@@ -967,7 +956,6 @@ function App() {
                                                     <tr>
                                                         <th className="col-index">#</th>
                                                         <th>Participant Name</th>
-                                                        <th>Track / Detail</th>
                                                         <th>Status</th>
                                                         <th>Change Status</th>
                                                     </tr>
@@ -977,9 +965,6 @@ function App() {
                                                         <tr key={p.id}>
                                                             <td className="col-index">{idx + 1}</td>
                                                             <td className="participant-name-cell">{p.name}</td>
-                                                            <td className="participant-detail-cell">
-                                                                {p.detail || '—'}
-                                                            </td>
                                                             <td>
                                                                 <span className={`status-badge ${p.status}`}>
                                                                     <span className="status-badge-dot" />

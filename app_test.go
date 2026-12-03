@@ -10,10 +10,10 @@ func TestImportParticipants_CSVAndTXT(t *testing.T) {
 	storageFile := filepath.Join(t.TempDir(), "participants.json")
 	app := NewAppWithStorage(storageFile)
 
-	csvContent := `Name,Track / Role
-Ada Lovelace,AI & Machine Learning
-Grace Hopper,Cloud & Infrastructure
-Ada Lovelace,AI & Machine Learning
+	csvContent := `Name
+Ada Lovelace
+Grace Hopper
+Ada Lovelace
 `
 
 	list, err := app.ImportParticipants(csvContent, true)
@@ -25,7 +25,7 @@ Ada Lovelace,AI & Machine Learning
 		t.Fatalf("expected 2 deduplicated participants (header skipped), got %d", len(list))
 	}
 
-	if list[0].Name != "Ada Lovelace" || list[0].Detail != "AI & Machine Learning" || list[0].Status != StatusParticipant {
+	if list[0].Name != "Ada Lovelace" || list[0].Status != StatusParticipant {
 		t.Errorf("unexpected first participant: %+v", list[0])
 	}
 
@@ -33,7 +33,7 @@ Ada Lovelace,AI & Machine Learning
 	txtContent := `
 Alan Turing
 Margaret Hamilton
-Grace Hopper,Cloud & Infrastructure
+Grace Hopper
 `
 	listAfterAppend, err := app.ImportParticipants(txtContent, false)
 	if err != nil {

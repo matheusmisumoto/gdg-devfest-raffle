@@ -462,18 +462,6 @@
     word-break: break-word;
 }
 
-.reel-detail {
-    font-family: var(--font-mono);
-    font-size: 0.95rem;
-    font-weight: 700;
-    color: var(--ink-secondary);
-    background: var(--bg-surface);
-    border: 1.5px solid var(--ink-primary);
-    border-radius: 999px;
-    padding: 0.25rem 0.9rem;
-    margin: 0;
-}
-
 .stage-actions-row {
     display: flex;
     align-items: center;
@@ -1020,12 +1008,6 @@
 .participant-name-cell {
     font-weight: 800;
     color: var(--ink-primary);
-}
-
-.participant-detail-cell {
-    font-family: var(--font-mono);
-    font-size: 0.8rem;
-    color: var(--ink-secondary);
 }
 
 .status-badge {
