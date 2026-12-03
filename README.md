@@ -1,19 +1,29 @@
-# README
+# DevFest 2026 — Raffle App
 
-## About
+Live stage raffle desktop application for Google Developer Groups (GDG) DevFest 2026, built with Go, React, TypeScript, and **Wails v3**.
 
-This is the official Wails React-TS template.
+## Configuration
 
-You can configure the project by editing `wails.json`. More information about the project settings can be found
-here: https://wails.io/docs/reference/project-config
+Project metadata and dev mode settings live in `build/config.yml`, and build/packaging tasks are defined in `Taskfile.yml` and `build/`. More information about Wails v3 can be found at https://v3.wails.io.
 
 ## Live Development
 
-To run in live development mode, run `wails dev` in the project directory. This will run a Vite development
-server that will provide very fast hot reload of your frontend changes. If you want to develop in a browser
-and have access to your Go methods, there is also a dev server that runs on http://localhost:34115. Connect
-to this in your browser, and you can call your Go code from devtools.
+To run in live development mode with hot reload for both Go and React:
 
-## Building
+```bash
+wails3 dev
+```
 
-To build a redistributable, production mode package, use `wails build`.
+## Building & Packaging
+
+To build the application binary:
+
+```bash
+wails3 build
+```
+
+To package a redistributable production bundle (e.g., `.app` on macOS):
+
+```bash
+wails3 package
+```

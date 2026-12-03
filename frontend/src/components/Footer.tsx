@@ -1,12 +1,10 @@
-import { BrowserOpenURL } from '../../wailsjs/runtime/runtime';
+import { Browser } from '@wailsio/runtime';
 
 // Wails Talk Concept: Opening External Links in the OS Default Browser
 function openExternalLink(url: string) {
-    try {
-        BrowserOpenURL(url);
-    } catch {
+    Browser.OpenURL(url).catch(() => {
         window.open(url, '_blank', 'noopener,noreferrer');
-    }
+    });
 }
 
 export function Footer() {
@@ -32,7 +30,7 @@ export function Footer() {
                     type="button"
                     className="footer-link-btn"
                     onClick={() => openExternalLink('https://developers.google.com/community/devfest')}
-                    title="Opens in system default browser via Wails BrowserOpenURL"
+                    title="Opens in system default browser via Wails Browser.OpenURL"
                 >
                     <span>🌐</span>
                     <span>GDG DevFest</span>
@@ -41,11 +39,11 @@ export function Footer() {
                 <button
                     type="button"
                     className="footer-link-btn"
-                    onClick={() => openExternalLink('https://wails.io')}
-                    title="Opens in system default browser via Wails BrowserOpenURL"
+                    onClick={() => openExternalLink('https://v3.wails.io')}
+                    title="Opens in system default browser via Wails Browser.OpenURL"
                 >
                     <span>⚡</span>
-                    <span>Powered by Wails v2</span>
+                    <span>Powered by Wails v3</span>
                     <span>↗</span>
                 </button>
             </div>

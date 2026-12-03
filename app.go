@@ -16,7 +16,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/wailsapp/wails/v2/pkg/runtime"
+	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
 // ParticipantStatus represents a participant's eligibility in the raffle.
@@ -29,8 +29,8 @@ const (
 )
 
 // Wails Talk Concept #3: Automatic Go-to-TypeScript Model Generation
-// Because Participant is exported and returned by bound App methods, Wails
-// automatically generates a matching TypeScript class in frontend/wailsjs/go/models.ts.
+// Because Participant is exported and returned by bound App service methods, Wails v3
+// automatically generates a matching TypeScript model in frontend/bindings.
 type Participant struct {
 	ID        string            `json:"id"`
 	Name      string            `json:"name"`
@@ -38,15 +38,17 @@ type Participant struct {
 	UpdatedAt string            `json:"updatedAt"`
 }
 
-// App struct holds application state, persistence path, and the Wails runtime context.
+// App service holds application state, persistence path, and Wails v3 application/window references.
 type App struct {
 	ctx          context.Context
+	wailsApp     *application.App
+	mainWindow   *application.WebviewWindow
 	mu           sync.RWMutex
 	participants []Participant
 	storagePath  string
 }
 
-// NewApp creates a new App application struct using the default OS config directory
+// NewApp creates a new App service struct using the default OS config directory
 // and restores any previously saved participants from disk.
 func NewApp() *App {
 	return NewAppWithStorage(defaultStoragePath())
@@ -62,11 +64,19 @@ func NewAppWithStorage(storagePath string) *App {
 	return app
 }
 
-// startup is called when the app starts. The context is saved
-// so we can call Wails runtime methods (native dialogs, events, window controls).
-func (a *App) startup(ctx context.Context) {
+// setRuntime attaches the Wails v3 application and main window instances.
+func (a *App) setRuntime(wailsApp *application.App, mainWindow *application.WebviewWindow) {
+	a.wailsApp = wailsApp
+	a.mainWindow = mainWindow
+}
+
+// ServiceStartup is invoked automatically by Wails v3 when the application starts.
+func (a *App) ServiceStartup(ctx context.Context, _ application.ServiceOptions) error {
 	a.ctx = ctx
-	setRuntimeAppIcon(appIcon)
+	if a.wailsApp != nil && len(appIcon) > 0 {
+		a.wailsApp.SetIcon(appIcon)
+	}
+	return nil
 }
 
 // GetStoragePath returns the local filesystem path where participants.json is persisted.
@@ -77,7 +87,7 @@ func (a *App) GetStoragePath() string {
 }
 
 // GetParticipants returns a snapshot of all currently loaded participants.
-// Bound automatically to frontend/wailsjs/go/main/App.
+// Bound automatically to frontend/bindings/devfest-raffle-app/app.ts.
 func (a *App) GetParticipants() []Participant {
 	a.mu.RLock()
 	defer a.mu.RUnlock()
@@ -89,23 +99,22 @@ func (a *App) GetParticipants() []Participant {
 
 // UploadParticipantsFromFile opens a native OS file picker (CSV or TXT) and imports participants.
 //
-// Wails Talk Concept #4: Native OS Dialogs via Wails Runtime
+// Wails Talk Concept #4: Native OS Dialogs via Wails v3 Dialog Manager
 // Unlike a browser app, Go can trigger native macOS/Windows/Linux file pickers
 // and read files directly from the host filesystem.
 func (a *App) UploadParticipantsFromFile(replace bool) ([]Participant, error) {
-	if a.ctx == nil {
-		return nil, errors.New("application runtime context is not initialized")
+	if a.wailsApp == nil {
+		return nil, errors.New("application runtime is not initialized")
 	}
 
-	selectedFile, err := runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{
-		Title: "Select DevFest 2026 Participants List (.csv or .txt)",
-		Filters: []runtime.FileFilter{
-			{
-				DisplayName: "Participant Lists (*.csv, *.txt)",
-				Pattern:     "*.csv;*.txt",
-			},
-		},
-	})
+	dialog := a.wailsApp.Dialog.OpenFile().
+		SetTitle("Select DevFest 2026 Participants List (.csv or .txt)").
+		AddFilter("Participant Lists (*.csv, *.txt)", "*.csv;*.txt")
+	if a.mainWindow != nil {
+		dialog.AttachToWindow(a.mainWindow)
+	}
+
+	selectedFile, err := dialog.PromptForSingleSelection()
 	if err != nil {
 		return nil, fmt.Errorf("failed to open file dialog: %w", err)
 	}
@@ -257,9 +266,9 @@ func (a *App) UpdateParticipantStatus(id string, status string) ([]Participant, 
 }
 
 // ResetStatuses resets all participants back to "participant" status after confirming
-// via a native OS confirmation dialog (runtime.MessageDialog).
+// via a native OS confirmation dialog (wailsApp.Dialog.Question).
 func (a *App) ResetStatuses() ([]Participant, error) {
-	if a.ctx != nil {
+	if a.wailsApp != nil {
 		confirmed, err := a.confirmAction(
 			"Reset All Participant Statuses?",
 			"This will reset all winners and absent attendees back to eligible 'participant' status.",
@@ -295,7 +304,7 @@ func (a *App) ResetStatuses() ([]Participant, error) {
 
 // ClearParticipants removes all participants after confirming via a native OS dialog.
 func (a *App) ClearParticipants() ([]Participant, error) {
-	if a.ctx != nil {
+	if a.wailsApp != nil {
 		confirmed, err := a.confirmAction(
 			"Clear Entire Participant List?",
 			"This will remove all participants from the raffle list. You can re-import a CSV or TXT file at any time.",
@@ -322,22 +331,51 @@ func (a *App) ClearParticipants() ([]Participant, error) {
 	return snapshot, nil
 }
 
-// confirmAction displays a native OS QuestionDialog using the Wails runtime.
+// confirmAction displays a native OS Question dialog using Wails v3's Dialog manager.
 func (a *App) confirmAction(title, message, confirmLabel string) (bool, error) {
-	resp, err := runtime.MessageDialog(a.ctx, runtime.MessageDialogOptions{
-		Type:          runtime.QuestionDialog,
-		Title:         title,
-		Message:       message,
-		Buttons:       []string{confirmLabel, "Cancel"},
-		DefaultButton: confirmLabel,
-		CancelButton:  "Cancel",
-		Icon:          appIcon,
-	})
-	if err != nil {
-		return false, fmt.Errorf("failed to open confirmation dialog: %w", err)
+	if a.wailsApp == nil {
+		return true, nil
 	}
-	// On macOS, custom Buttons returns the clicked button label; on Windows/Linux QuestionDialog returns "Yes"/"No"
-	return resp == confirmLabel || resp == "Yes" || resp == "Ok", nil
+
+	resultCh := make(chan bool, 1)
+	var once sync.Once
+	resolve := func(confirmed bool) {
+		once.Do(func() {
+			resultCh <- confirmed
+		})
+	}
+
+	dialog := a.wailsApp.Dialog.Question().
+		SetTitle(title).
+		SetMessage(message).
+		SetIcon(appIcon)
+	if a.mainWindow != nil {
+		dialog.AttachToWindow(a.mainWindow)
+	}
+
+	confirmBtn := dialog.AddButton(confirmLabel)
+	confirmBtn.OnClick(func() {
+		resolve(true)
+	})
+
+	cancelBtn := dialog.AddButton("Cancel")
+	cancelBtn.OnClick(func() {
+		resolve(false)
+	})
+
+	dialog.SetDefaultButton(confirmBtn)
+	dialog.SetCancelButton(cancelBtn)
+	dialog.Show()
+
+	if a.ctx != nil {
+		select {
+		case confirmed := <-resultCh:
+			return confirmed, nil
+		case <-a.ctx.Done():
+			return false, a.ctx.Err()
+		}
+	}
+	return <-resultCh, nil
 }
 
 // Wails Talk Concept #8: Native OS Filesystem Persistence
@@ -399,10 +437,10 @@ func (a *App) saveToDiskLocked() error {
 	return os.Rename(tmpPath, a.storagePath)
 }
 
-// emitParticipantsUpdated notifies the frontend via the Wails bidirectional event bus.
+// emitParticipantsUpdated notifies the frontend via Wails v3's bidirectional event bus.
 func (a *App) emitParticipantsUpdated(participants []Participant) {
-	if a.ctx != nil {
-		runtime.EventsEmit(a.ctx, "raffle:updated", participants)
+	if a.wailsApp != nil {
+		a.wailsApp.Event.Emit("raffle:updated", participants)
 	}
 }
 

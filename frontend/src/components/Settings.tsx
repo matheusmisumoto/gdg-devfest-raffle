@@ -159,7 +159,7 @@ export function Settings({
                             {/* Option 1: Wails Native OS File Dialog */}
                             <div className="native-picker-box">
                                 <div>
-                                    <span className="box-badge">Wails runtime.OpenFileDialog</span>
+                                    <span className="box-badge">Wails Dialog.OpenFile</span>
                                     <h4 className="box-heading">Native OS File Picker</h4>
                                     <p className="box-text">
                                         Opens the native macOS/Windows/Linux file dialog directly from Go and reads
@@ -250,7 +250,7 @@ export function Settings({
                                         participants.length === 0 ||
                                         (counts.winners === 0 && counts.absent === 0)
                                     }
-                                    title="Reset all winners & absent participants back to eligible (Wails runtime.MessageDialog)"
+                                    title="Reset all winners & absent participants back to eligible (Wails Dialog.Question)"
                                 >
                                     <span>↺</span>
                                     <span>Reset All Statuses</span>
@@ -260,7 +260,7 @@ export function Settings({
                                     className="bulk-action-btn clear"
                                     onClick={onClearAllParticipants}
                                     disabled={participants.length === 0}
-                                    title="Remove all participants from the list (Wails runtime.MessageDialog)"
+                                    title="Remove all participants from the list (Wails Dialog.Question)"
                                 >
                                     <span>🗑️</span>
                                     <span>Clear List</span>

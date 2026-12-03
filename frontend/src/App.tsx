@@ -1,3 +1,4 @@
+import { Events, Window } from '@wailsio/runtime';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
     ClearParticipants,
@@ -9,14 +10,9 @@ import {
     ResetStatuses,
     UpdateParticipantStatus,
     UploadParticipantsFromFile,
-} from '../wailsjs/go/main/App';
-import { main } from '../wailsjs/go/models';
-import {
-    EventsOn,
-    WindowFullscreen,
-    WindowIsFullscreen,
-    WindowUnfullscreen,
-} from '../wailsjs/runtime/runtime';
+} from '../bindings/devfest-raffle-app/app';
+import type { Participant as BoundParticipant } from '../bindings/devfest-raffle-app/models';
+import '../bindings/events';
 import './App.css';
 import { Footer } from './components/Footer';
 import { Header } from './components/Header';
@@ -25,7 +21,7 @@ import { ActiveView, FeedbackNotice, Participant, ParticipantStatus } from './ty
 
 export type { Participant, ParticipantStatus } from './types';
 
-function normalizeParticipants(list: main.Participant[] | null | undefined): Participant[] {
+function normalizeParticipants(list: BoundParticipant[] | null | undefined): Participant[] {
     if (!Array.isArray(list)) return [];
     return list.map((p) => ({
         id: p.id,
@@ -39,7 +35,7 @@ function normalizeParticipants(list: main.Participant[] | null | undefined): Par
  * DevFest 2026 Raffle App
  * US-1.1: Official GDG DevFest 2026 Brand Identity & Stage Layout Shell
  * US-1.2: View Navigation (Raffle Stage vs. Settings) & Live Status Counters
- * US-1.3: Stage Fullscreen Mode (Window* Runtime) & External Links (BrowserOpenURL)
+ * US-1.3: Stage Fullscreen Mode (Window.* Runtime) & External Links (Browser.OpenURL)
  * US-2.1: Upload Participants via Native File Picker or Drag-and-Drop (.csv / .txt)
  */
 function App() {
@@ -79,7 +75,7 @@ function App() {
 
     async function syncFullscreenState() {
         try {
-            const currentlyFullscreen = await WindowIsFullscreen();
+            const currentlyFullscreen = await Window.IsFullscreen();
             setIsFullscreen(currentlyFullscreen);
         } catch {
             setIsFullscreen(Boolean(document.fullscreenElement));
@@ -132,35 +128,42 @@ function App() {
             .then(setStoragePath)
             .catch(() => {});
 
-        // Wails Talk Concept: Subscribing to Go Backend & Native Menu Events via EventsOn
+        // Wails Talk Concept: Subscribing to Go Backend & Native Menu Events via Events.On
         const unsubscribers: Array<() => void> = [];
         try {
             unsubscribers.push(
-                EventsOn('raffle:updated', (updated: main.Participant[]) => {
-                    const normalized = normalizeParticipants(updated);
+                Events.On(Events.Types.Common.WindowFullscreen, () => {
+                    setIsFullscreen(true);
+                }),
+                Events.On(Events.Types.Common.WindowUnFullscreen, () => {
+                    setIsFullscreen(false);
+                }),
+                Events.On('raffle:updated', (ev) => {
+                    const normalized = normalizeParticipants(ev.data);
                     if (isDrawingRef.current) {
                         pendingParticipantsRef.current = normalized;
                         return;
                     }
                     setParticipants(normalized);
                 }),
-                EventsOn('menu:draw-winner', () => {
+                Events.On('menu:draw-winner', () => {
                     setActiveView('stage');
                     menuActionsRef.current.drawWinner();
                 }),
-                EventsOn('menu:import-file', () => {
+                Events.On('menu:import-file', () => {
                     setActiveView('settings');
                     menuActionsRef.current.importFile();
                 }),
-                EventsOn('menu:navigate', (targetView: string) => {
+                Events.On('menu:navigate', (ev) => {
+                    const targetView = ev.data;
                     if (targetView === 'stage' || targetView === 'settings') {
                         setActiveView(targetView);
                     }
                 }),
-                EventsOn('menu:reset-statuses', () => {
+                Events.On('menu:reset-statuses', () => {
                     menuActionsRef.current.resetStatuses();
                 }),
-                EventsOn('menu:toggle-fullscreen', () => {
+                Events.On('menu:toggle-fullscreen', () => {
                     menuActionsRef.current.toggleFullscreen();
                 })
             );
@@ -183,12 +186,12 @@ function App() {
     async function handleToggleFullscreen() {
         fullscreenTransitionUntilRef.current = Date.now() + 700;
         try {
-            const currentlyFullscreen = await WindowIsFullscreen();
+            const currentlyFullscreen = await Window.IsFullscreen();
             if (currentlyFullscreen) {
-                WindowUnfullscreen();
+                await Window.UnFullscreen();
                 setIsFullscreen(false);
             } else {
-                WindowFullscreen();
+                await Window.Fullscreen();
                 setIsFullscreen(true);
             }
             scheduleFullscreenSync([750]);
@@ -203,7 +206,7 @@ function App() {
         }
     }
 
-    // US-2.1: Native OS File Picker Upload (Calls Go's UploadParticipantsFromFile -> runtime.OpenFileDialog)
+    // US-2.1: Native OS File Picker Upload (Calls Go's UploadParticipantsFromFile -> Dialog.OpenFile)
     async function handleNativeFileUpload() {
         setFeedback(null);
         setIsUploading(true);
@@ -338,8 +341,11 @@ function App() {
         drawTimersRef.current = [];
 
         try {
-            // Call Go's crypto/rand DrawWinner() via Wails binding
+            // Call Go's crypto/rand DrawWinner() via Wails v3 service binding
             const drawn = await DrawWinner();
+            if (!drawn) {
+                throw new Error('No eligible winner returned from draw');
+            }
             const winner: Participant = {
                 id: drawn.id,
                 name: drawn.name,

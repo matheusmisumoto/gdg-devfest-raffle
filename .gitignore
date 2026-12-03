@@ -1,6 +1,9 @@
-build/bin
-/devfest-raffle-app
-*.exe
+.task
+bin
 node_modules
+frontend/node_modules
 frontend/dist
+*.tsbuildinfo
 .DS_Store
+build/linux/appimage/build
+build/windows/nsis/MicrosoftEdgeWebview2Setup.exe

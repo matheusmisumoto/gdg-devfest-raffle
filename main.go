@@ -2,15 +2,10 @@ package main
 
 import (
 	"embed"
+	"log"
 	"runtime"
 
-	"github.com/wailsapp/wails/v2"
-	"github.com/wailsapp/wails/v2/pkg/menu"
-	"github.com/wailsapp/wails/v2/pkg/menu/keys"
-	"github.com/wailsapp/wails/v2/pkg/options"
-	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
-	"github.com/wailsapp/wails/v2/pkg/options/mac"
-	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
+	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
 // Wails Talk Concept #1: Single-Binary Asset Embedding
@@ -23,93 +18,108 @@ var assets embed.FS
 //go:embed build/appicon.png
 var appIcon []byte
 
+func init() {
+	// Register strongly typed custom events for Wails v3 binding generation.
+	application.RegisterEvent[[]Participant]("raffle:updated")
+	application.RegisterEvent[application.Void]("menu:draw-winner")
+	application.RegisterEvent[application.Void]("menu:import-file")
+	application.RegisterEvent[string]("menu:navigate")
+	application.RegisterEvent[application.Void]("menu:reset-statuses")
+	application.RegisterEvent[application.Void]("menu:toggle-fullscreen")
+}
+
 func main() {
-	// Create an instance of the app structure
-	app := NewApp()
+	// Create an instance of our Raffle service struct
+	raffleService := NewApp()
 
-	// Build native cross-platform OS menu bar with keyboard accelerators
-	appMenu := buildAppMenu(app)
+	// Wails Talk Concept #2: Declarative Native Application & Service Configuration (Wails v3)
+	// application.New configures app metadata, About box info, embedded assets, and Go services.
+	wailsApp := application.New(application.Options{
+		Name:        "DevFest 2026 Raffle",
+		Description: "Live stage raffle desktop application for DevFest 2026 • Google Developer Groups (GDG)\n\nCopyright © 2026 Matheus Misumoto",
+		Icon:        appIcon,
+		Services: []application.Service{
+			application.NewService(raffleService),
+		},
+		Assets: application.AssetOptions{
+			Handler: application.AssetFileServerFS(assets),
+		},
+		Mac: application.MacOptions{
+			ApplicationShouldTerminateAfterLastWindowClosed: true,
+		},
+	})
 
-	// Wails Talk Concept #2: Declarative Native Window Configuration
-	// options.App configures the native OS window, menu bar, lifecycle hooks, and bound Go structs.
-	err := wails.Run(&options.App{
+	// Build and attach native cross-platform OS menu bar with keyboard accelerators
+	appMenu := buildAppMenu(wailsApp)
+	wailsApp.Menu.Set(appMenu)
+
+	// Explicitly instantiate the main native window (Wails v3 multi-window architecture)
+	mainWindow := wailsApp.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:     "DevFest 2026 — Raffle",
 		Width:     1200,
 		Height:    800,
 		MinWidth:  900,
 		MinHeight: 640,
-		Menu:      appMenu,
-		AssetServer: &assetserver.Options{
-			Assets: assets,
-		},
 		// Matches the DevFest light canvas (#F8F9FA) to prevent any dark flash on startup
-		BackgroundColour: &options.RGBA{R: 248, G: 249, B: 250, A: 1},
-		// OnStartup passes the runtime context.Context so Go can invoke native OS APIs
-		OnStartup: app.startup,
-		Mac: &mac.Options{
-			About: &mac.AboutInfo{
-				Title:   "DevFest 2026 Raffle",
-				Message: "Live stage raffle desktop application for DevFest 2026 • Google Developer Groups (GDG)\n\nCopyright © 2026 Matheus Misumoto",
-				Icon:    appIcon,
-			},
-		},
-		Bind: []interface{}{
-			app,
-		},
+		BackgroundColour:   application.NewRGB(248, 249, 250),
+		URL:                "/",
+		UseApplicationMenu: true,
 	})
 
-	if err != nil {
-		println("Error:", err.Error())
+	raffleService.setRuntime(wailsApp, mainWindow)
+
+	if err := wailsApp.Run(); err != nil {
+		log.Fatal(err)
 	}
 }
 
 // Wails Talk Concept #7: Native Application Menu & Keyboard Shortcuts
 // Defines a native OS menu bar (macOS top bar / Windows & Linux window menu)
-// that communicates with React using Wails' event bus (runtime.EventsEmit).
-func buildAppMenu(app *App) *menu.Menu {
-	appMenu := menu.NewMenu()
+// that communicates with React using Wails v3's event manager (wailsApp.Event.Emit).
+func buildAppMenu(wailsApp *application.App) *application.Menu {
+	appMenu := wailsApp.NewMenu()
 
 	if runtime.GOOS == "darwin" {
-		appMenu.Append(menu.AppMenu())
+		appMenu.AddRole(application.AppMenu)
 	}
 
 	raffleMenu := appMenu.AddSubmenu("Raffle")
-	raffleMenu.AddText("Trigger Name Randomizer", keys.CmdOrCtrl("d"), func(_ *menu.CallbackData) {
-		if app.ctx != nil {
-			wailsRuntime.EventsEmit(app.ctx, "menu:draw-winner")
-		}
-	})
-	raffleMenu.AddText("Import Participants (.csv / .txt)...", keys.CmdOrCtrl("o"), func(_ *menu.CallbackData) {
-		if app.ctx != nil {
-			wailsRuntime.EventsEmit(app.ctx, "menu:import-file")
-		}
-	})
+	raffleMenu.Add("Trigger Name Randomizer").
+		SetAccelerator("CmdOrCtrl+D").
+		OnClick(func(_ *application.Context) {
+			wailsApp.Event.Emit("menu:draw-winner")
+		})
+	raffleMenu.Add("Import Participants (.csv / .txt)...").
+		SetAccelerator("CmdOrCtrl+O").
+		OnClick(func(_ *application.Context) {
+			wailsApp.Event.Emit("menu:import-file")
+		})
 	raffleMenu.AddSeparator()
-	raffleMenu.AddText("Raffle Stage", keys.CmdOrCtrl("1"), func(_ *menu.CallbackData) {
-		if app.ctx != nil {
-			wailsRuntime.EventsEmit(app.ctx, "menu:navigate", "stage")
-		}
-	})
-	raffleMenu.AddText("Settings & Participants", keys.CmdOrCtrl(","), func(_ *menu.CallbackData) {
-		if app.ctx != nil {
-			wailsRuntime.EventsEmit(app.ctx, "menu:navigate", "settings")
-		}
-	})
+	raffleMenu.Add("Raffle Stage").
+		SetAccelerator("CmdOrCtrl+1").
+		OnClick(func(_ *application.Context) {
+			wailsApp.Event.Emit("menu:navigate", "stage")
+		})
+	raffleMenu.Add("Settings & Participants").
+		SetAccelerator("CmdOrCtrl+,").
+		OnClick(func(_ *application.Context) {
+			wailsApp.Event.Emit("menu:navigate", "settings")
+		})
 	raffleMenu.AddSeparator()
-	raffleMenu.AddText("Reset All Statuses...", keys.CmdOrCtrl("r"), func(_ *menu.CallbackData) {
-		if app.ctx != nil {
-			wailsRuntime.EventsEmit(app.ctx, "menu:reset-statuses")
-		}
-	})
-	raffleMenu.AddText("Toggle Stage Fullscreen", keys.CmdOrCtrl("f"), func(_ *menu.CallbackData) {
-		if app.ctx != nil {
-			wailsRuntime.EventsEmit(app.ctx, "menu:toggle-fullscreen")
-		}
-	})
+	raffleMenu.Add("Reset All Statuses...").
+		SetAccelerator("CmdOrCtrl+R").
+		OnClick(func(_ *application.Context) {
+			wailsApp.Event.Emit("menu:reset-statuses")
+		})
+	raffleMenu.Add("Toggle Stage Fullscreen").
+		SetAccelerator("CmdOrCtrl+F").
+		OnClick(func(_ *application.Context) {
+			wailsApp.Event.Emit("menu:toggle-fullscreen")
+		})
 
 	if runtime.GOOS == "darwin" {
 		// Enables native Cmd+C / Cmd+V / Cmd+A shortcuts inside text inputs on macOS
-		appMenu.Append(menu.EditMenu())
+		appMenu.AddRole(application.EditMenu)
 	}
 
 	return appMenu
