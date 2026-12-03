@@ -1,4 +1,4 @@
-import { ChangeEvent, DragEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
     ClearParticipants,
     DrawWinner,
@@ -12,30 +12,18 @@ import {
 } from '../wailsjs/go/main/App';
 import { main } from '../wailsjs/go/models';
 import {
-    BrowserOpenURL,
     EventsOn,
     WindowFullscreen,
     WindowIsFullscreen,
     WindowUnfullscreen,
 } from '../wailsjs/runtime/runtime';
 import './App.css';
+import { Footer } from './components/Footer';
+import { Header } from './components/Header';
+import { Settings } from './components/Settings';
+import { ActiveView, FeedbackNotice, Participant, ParticipantStatus } from './types';
 
-export type ParticipantStatus = 'participant' | 'winner' | 'absent';
-
-export interface Participant {
-    id: string;
-    name: string;
-    status: ParticipantStatus;
-    updatedAt: string;
-}
-
-type ActiveView = 'stage' | 'settings';
-type StatusFilter = 'all' | ParticipantStatus;
-
-interface FeedbackNotice {
-    type: 'success' | 'error';
-    message: string;
-}
+export type { Participant, ParticipantStatus } from './types';
 
 function normalizeParticipants(list: main.Participant[] | null | undefined): Participant[] {
     if (!Array.isArray(list)) return [];
@@ -61,15 +49,9 @@ function App() {
 
     // US-2.1 & US-2.2 Upload and Persistence state
     const [replaceOnImport, setReplaceOnImport] = useState<boolean>(false);
-    const [isDraggingFile, setIsDraggingFile] = useState<boolean>(false);
     const [isUploading, setIsUploading] = useState<boolean>(false);
     const [storagePath, setStoragePath] = useState<string>('');
     const [feedback, setFeedback] = useState<FeedbackNotice | null>(null);
-    const fileInputRef = useRef<HTMLInputElement | null>(null);
-
-    // US-3.1 Search & Status Filter state
-    const [searchQuery, setSearchQuery] = useState<string>('');
-    const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
 
     // US-4.1 Name Randomizer Stage state
     const [isDrawing, setIsDrawing] = useState<boolean>(false);
@@ -220,15 +202,6 @@ function App() {
         }
     }
 
-    // Wails Talk Concept: Opening External Links in the OS Default Browser
-    function handleOpenExternalLink(url: string) {
-        try {
-            BrowserOpenURL(url);
-        } catch {
-            window.open(url, '_blank', 'noopener,noreferrer');
-        }
-    }
-
     // US-2.1: Native OS File Picker Upload (Calls Go's UploadParticipantsFromFile -> runtime.OpenFileDialog)
     async function handleNativeFileUpload() {
         setFeedback(null);
@@ -277,38 +250,6 @@ function App() {
             });
         } finally {
             setIsUploading(false);
-            if (fileInputRef.current) {
-                fileInputRef.current.value = '';
-            }
-        }
-    }
-
-    function handleFileInputChange(e: ChangeEvent<HTMLInputElement>) {
-        const file = e.target.files?.[0];
-        if (file) {
-            void importFileObject(file);
-        }
-    }
-
-    function handleDragOver(e: DragEvent<HTMLDivElement>) {
-        e.preventDefault();
-        e.stopPropagation();
-        setIsDraggingFile(true);
-    }
-
-    function handleDragLeave(e: DragEvent<HTMLDivElement>) {
-        e.preventDefault();
-        e.stopPropagation();
-        setIsDraggingFile(false);
-    }
-
-    function handleDrop(e: DragEvent<HTMLDivElement>) {
-        e.preventDefault();
-        e.stopPropagation();
-        setIsDraggingFile(false);
-        const file = e.dataTransfer.files?.[0];
-        if (file) {
-            void importFileObject(file);
         }
     }
 
@@ -533,80 +474,14 @@ function App() {
         return [...fromSession, ...fromDisk];
     }, [participants, roundHistoryIds, isDrawing, pendingWinnerId]);
 
-    // US-3.1: Filter participants by search query (name) and status pill
-    const filteredParticipants = useMemo(() => {
-        const query = searchQuery.trim().toLowerCase();
-        return participants.filter((p) => {
-            if (statusFilter !== 'all' && p.status !== statusFilter) {
-                return false;
-            }
-            if (!query) {
-                return true;
-            }
-            return p.name.toLowerCase().includes(query);
-        });
-    }, [participants, searchQuery, statusFilter]);
-
     return (
         <div className="app-shell">
-            {/* Official 4-Color Google Brand Top Stripe */}
-            <div className="brand-stripe" aria-hidden="true">
-                <span />
-                <span />
-                <span />
-                <span />
-            </div>
-
-            {/* Branded Top Header with Live Counters, View Switcher & Fullscreen Toggle */}
-            <header className="devfest-header">
-                <div className="brand-lockup">
-                    <div className="gdg-brackets" aria-hidden="true">
-                        <span className="bracket-left">&lt;</span>
-                        <span className="bracket-slash">/</span>
-                        <span className="bracket-right">&gt;</span>
-                    </div>
-                    <div className="brand-titles">
-                        <div className="brand-title-row">
-                            <h1 className="brand-name">DevFest</h1>
-                            <span className="year-pill">2026</span>
-                        </div>
-                        <p className="brand-subtitle">Google Developer Groups • Live Event Raffle</p>
-                    </div>
-                </div>
-
-                <div className="header-controls">
-                    {/* View Navigation Switcher */}
-                    <nav className="nav-tabs" aria-label="Main navigation">
-                        <button
-                            type="button"
-                            className={`nav-tab ${activeView === 'stage' ? 'active' : ''}`}
-                            onClick={() => setActiveView('stage')}
-                        >
-                            <span>🎯</span>
-                            <span>Raffle Stage</span>
-                        </button>
-                        <button
-                            type="button"
-                            className={`nav-tab ${activeView === 'settings' ? 'active' : ''}`}
-                            onClick={() => setActiveView('settings')}
-                        >
-                            <span>⚙️</span>
-                            <span>Settings</span>
-                        </button>
-                    </nav>
-
-                    {/* Stage Fullscreen Button (US-1.3) */}
-                    <button
-                        type="button"
-                        className={`fullscreen-btn ${isFullscreen ? 'active' : ''}`}
-                        onClick={handleToggleFullscreen}
-                        title="Toggle Stage Fullscreen Mode (Wails Window Runtime)"
-                    >
-                        <span>{isFullscreen ? '🗗' : '⛶'}</span>
-                        <span>{isFullscreen ? 'Exit Stage' : 'Stage Mode'}</span>
-                    </button>
-                </div>
-            </header>
+            <Header
+                activeView={activeView}
+                onSelectView={setActiveView}
+                isFullscreen={isFullscreen}
+                onToggleFullscreen={handleToggleFullscreen}
+            />
 
             {/* Main Content Area: Switches between Raffle Stage and Settings */}
             <main className="stage-main">
@@ -766,356 +641,25 @@ function App() {
                         </div>
                     </section>
                 ) : (
-                    <section className="devfest-card" aria-label="Settings and Participants">
-                        <div className="card-window-bar">
-                            <div className="window-dots" aria-hidden="true">
-                                <span className="window-dot blue" />
-                                <span className="window-dot red" />
-                                <span className="window-dot yellow" />
-                                <span className="window-dot green" />
-                            </div>
-                            <span>settings_participants.go — Participant Management</span>
-                        </div>
-
-                        <div className="card-body">
-                            <span className="stage-tag yellow">&lt;Settings total={participants.length} /&gt;</span>
-                            <h2 className="stage-headline">Participants &amp; Settings</h2>
-
-                            <div className="settings-layout">
-                                {feedback && (
-                                    <div className={`feedback-banner ${feedback.type}`} role="status">
-                                        <span>
-                                            {feedback.type === 'success' ? '✅ ' : '⚠️ '}
-                                            {feedback.message}
-                                        </span>
-                                        <button
-                                            type="button"
-                                            className="banner-dismiss"
-                                            onClick={() => setFeedback(null)}
-                                        >
-                                            Dismiss
-                                        </button>
-                                    </div>
-                                )}
-
-                                {/* US-2.1: Upload Participants Panel */}
-                                <div className="upload-panel">
-                                    <div className="upload-header-row">
-                                        <h3 className="upload-title">
-                                            <span>📥</span>
-                                            <span>Upload Participant List (.csv or .txt)</span>
-                                        </h3>
-
-                                        <div className="import-mode-toggle" role="group" aria-label="Import mode">
-                                            <button
-                                                type="button"
-                                                className={`mode-btn ${!replaceOnImport ? 'active' : ''}`}
-                                                onClick={() => setReplaceOnImport(false)}
-                                            >
-                                                + Append to List
-                                            </button>
-                                            <button
-                                                type="button"
-                                                className={`mode-btn ${replaceOnImport ? 'active' : ''}`}
-                                                onClick={() => setReplaceOnImport(true)}
-                                            >
-                                                ↻ Replace List
-                                            </button>
-                                        </div>
-                                    </div>
-
-                                    <div className="upload-actions-grid">
-                                        {/* Option 1: Wails Native OS File Dialog */}
-                                        <div className="native-picker-box">
-                                            <div>
-                                                <span className="box-badge">Wails runtime.OpenFileDialog</span>
-                                                <h4 className="box-heading">Native OS File Picker</h4>
-                                                <p className="box-text">
-                                                    Opens the native macOS/Windows/Linux file dialog directly from Go and reads
-                                                    your attendee file from disk.
-                                                </p>
-                                            </div>
-                                            <button
-                                                type="button"
-                                                className="devfest-btn primary"
-                                                onClick={handleNativeFileUpload}
-                                                disabled={isUploading}
-                                            >
-                                                <span>🗂️</span>
-                                                <span>
-                                                    {isUploading
-                                                        ? 'Importing...'
-                                                        : 'Choose .CSV / .TXT via Native Dialog'}
-                                                </span>
-                                            </button>
-                                        </div>
-
-                                        {/* Option 2: Drag & Drop or Browser File Input */}
-                                        <div
-                                            className={`dropzone-box ${isDraggingFile ? 'dragging' : ''}`}
-                                            onDragOver={handleDragOver}
-                                            onDragLeave={handleDragLeave}
-                                            onDrop={handleDrop}
-                                            onClick={() => fileInputRef.current?.click()}
-                                            role="button"
-                                            tabIndex={0}
-                                            onKeyDown={(e) => {
-                                                if (e.key === 'Enter' || e.key === ' ') {
-                                                    e.preventDefault();
-                                                    fileInputRef.current?.click();
-                                                }
-                                            }}
-                                        >
-                                            <span className="box-badge green">Drag &amp; Drop / Browse</span>
-                                            <h4 className="box-heading">Drop .CSV or .TXT File Here</h4>
-                                            <p className="box-text">
-                                                Or click to browse from your computer. New entries default to{' '}
-                                                <strong>participant</strong> status.
-                                            </p>
-                                            <input
-                                                ref={fileInputRef}
-                                                type="file"
-                                                accept=".csv,.txt,text/csv,text/plain"
-                                                className="hidden-file-input"
-                                                onChange={handleFileInputChange}
-                                            />
-                                        </div>
-                                    </div>
-
-                                    <div className="format-hint">
-                                        <span>
-                                            <strong>Supported formats:</strong> One participant name per line (
-                                            <code>.txt</code> or <code>.csv</code>).
-                                        </span>
-                                        <span>
-                                            Currently loaded: <strong>{participants.length}</strong> participants
-                                        </span>
-                                    </div>
-
-                                    {storagePath && (
-                                        <div className="persistence-bar" title="Automatic local JSON persistence via Go os.UserConfigDir()">
-                                            <span>💾 Auto-saved locally to disk:</span>
-                                            <code className="persistence-path">{storagePath}</code>
-                                        </div>
-                                    )}
-                                </div>
-
-                                {/* US-3.1: Participant Directory Panel (View, Search & Filter by Status) */}
-                                <div className="directory-panel">
-                                    <div className="directory-header-row">
-                                        <h3 className="directory-title">
-                                            <span>👥</span>
-                                            <span>Participant Directory</span>
-                                        </h3>
-                                        <div className="directory-header-actions">
-                                            <span className="code-pill blue">
-                                                Showing {filteredParticipants.length} of {participants.length}
-                                            </span>
-                                            <button
-                                                type="button"
-                                                className="bulk-action-btn reset"
-                                                onClick={handleResetAllStatuses}
-                                                disabled={
-                                                    participants.length === 0 ||
-                                                    (counts.winners === 0 && counts.absent === 0)
-                                                }
-                                                title="Reset all winners & absent participants back to eligible (Wails runtime.MessageDialog)"
-                                            >
-                                                <span>↺</span>
-                                                <span>Reset All Statuses</span>
-                                            </button>
-                                            <button
-                                                type="button"
-                                                className="bulk-action-btn clear"
-                                                onClick={handleClearAllParticipants}
-                                                disabled={participants.length === 0}
-                                                title="Remove all participants from the list (Wails runtime.MessageDialog)"
-                                            >
-                                                <span>🗑️</span>
-                                                <span>Clear List</span>
-                                            </button>
-                                        </div>
-                                    </div>
-
-                                    {/* Search & Status Filter Toolbar */}
-                                    <div className="directory-toolbar">
-                                        <div className="search-box">
-                                            <input
-                                                type="text"
-                                                className="search-input"
-                                                placeholder="Search participants by name..."
-                                                value={searchQuery}
-                                                onChange={(e) => setSearchQuery(e.target.value)}
-                                                aria-label="Search participants"
-                                            />
-                                            {searchQuery && (
-                                                <button
-                                                    type="button"
-                                                    className="search-clear-btn"
-                                                    onClick={() => setSearchQuery('')}
-                                                    title="Clear search"
-                                                >
-                                                    ✕
-                                                </button>
-                                            )}
-                                        </div>
-
-                                        <div className="filter-pills" role="group" aria-label="Filter by participant status">
-                                            <button
-                                                type="button"
-                                                className={`filter-pill-btn all ${statusFilter === 'all' ? 'active' : ''}`}
-                                                onClick={() => setStatusFilter('all')}
-                                            >
-                                                <span>All</span>
-                                                <span className="filter-count">{participants.length}</span>
-                                            </button>
-                                            <button
-                                                type="button"
-                                                className={`filter-pill-btn participant ${statusFilter === 'participant' ? 'active' : ''}`}
-                                                onClick={() => setStatusFilter('participant')}
-                                            >
-                                                <span>Participant</span>
-                                                <span className="filter-count">{counts.eligible}</span>
-                                            </button>
-                                            <button
-                                                type="button"
-                                                className={`filter-pill-btn winner ${statusFilter === 'winner' ? 'active' : ''}`}
-                                                onClick={() => setStatusFilter('winner')}
-                                            >
-                                                <span>Winner</span>
-                                                <span className="filter-count">{counts.winners}</span>
-                                            </button>
-                                            <button
-                                                type="button"
-                                                className={`filter-pill-btn absent ${statusFilter === 'absent' ? 'active' : ''}`}
-                                                onClick={() => setStatusFilter('absent')}
-                                            >
-                                                <span>Absent</span>
-                                                <span className="filter-count">{counts.absent}</span>
-                                            </button>
-                                        </div>
-                                    </div>
-
-                                    {/* Participants Table or Empty State */}
-                                    {participants.length === 0 ? (
-                                        <div className="directory-empty">
-                                            <h4 className="directory-empty-title">No Participants Loaded Yet</h4>
-                                            <p className="directory-empty-text">
-                                                Upload a <code>.csv</code> or <code>.txt</code> attendee list above (such as{' '}
-                                                <code>sample-participants.csv</code>) to view everyone here.
-                                            </p>
-                                        </div>
-                                    ) : filteredParticipants.length === 0 ? (
-                                        <div className="directory-empty">
-                                            <h4 className="directory-empty-title">No Matching Participants</h4>
-                                            <p className="directory-empty-text">
-                                                No participants match your current search or status filter.
-                                            </p>
-                                            <button
-                                                type="button"
-                                                className="devfest-btn secondary"
-                                                onClick={() => {
-                                                    setSearchQuery('');
-                                                    setStatusFilter('all');
-                                                }}
-                                            >
-                                                Reset Filters
-                                            </button>
-                                        </div>
-                                    ) : (
-                                        <div className="table-container">
-                                            <table className="participants-table" aria-label="Participants list">
-                                                <thead>
-                                                    <tr>
-                                                        <th className="col-index">#</th>
-                                                        <th>Participant Name</th>
-                                                        <th>Status</th>
-                                                        <th>Change Status</th>
-                                                    </tr>
-                                                </thead>
-                                                <tbody>
-                                                    {filteredParticipants.map((p, idx) => (
-                                                        <tr key={p.id}>
-                                                            <td className="col-index">{idx + 1}</td>
-                                                            <td className="participant-name-cell">{p.name}</td>
-                                                            <td>
-                                                                <span className={`status-badge ${p.status}`}>
-                                                                    <span className="status-badge-dot" />
-                                                                    <span>{p.status}</span>
-                                                                </span>
-                                                            </td>
-                                                            <td>
-                                                                <select
-                                                                    className="status-select"
-                                                                    value={p.status}
-                                                                    aria-label={`Change status for ${p.name}`}
-                                                                    onChange={(e) =>
-                                                                        handleStatusChange(
-                                                                            p.id,
-                                                                            e.target.value as ParticipantStatus
-                                                                        )
-                                                                    }
-                                                                >
-                                                                    <option value="participant">participant</option>
-                                                                    <option value="winner">winner</option>
-                                                                    <option value="absent">absent</option>
-                                                                </select>
-                                                            </td>
-                                                        </tr>
-                                                    ))}
-                                                </tbody>
-                                            </table>
-                                        </div>
-                                    )}
-                                </div>
-                            </div>
-                        </div>
-                    </section>
+                    <Settings
+                        participants={participants}
+                        counts={counts}
+                        storagePath={storagePath}
+                        replaceOnImport={replaceOnImport}
+                        onChangeReplaceOnImport={setReplaceOnImport}
+                        isUploading={isUploading}
+                        feedback={feedback}
+                        onDismissFeedback={() => setFeedback(null)}
+                        onNativeFileUpload={handleNativeFileUpload}
+                        onImportFile={importFileObject}
+                        onStatusChange={handleStatusChange}
+                        onResetAllStatuses={handleResetAllStatuses}
+                        onClearAllParticipants={handleClearAllParticipants}
+                    />
                 )}
             </main>
 
-            {/* Branded Footer with Shortcut Hints (US-6.1) & External Community Links via Wails BrowserOpenURL (US-1.3) */}
-            <footer className="devfest-footer">
-                <span>Google Developer Groups • DevFest 2026</span>
-
-                <div className="shortcut-hints" aria-label="Native menu keyboard shortcuts">
-                    <span className="shortcut-chip">
-                        <kbd>⌘/Ctrl+D</kbd> Draw
-                    </span>
-                    <span className="shortcut-chip">
-                        <kbd>⌘/Ctrl+O</kbd> Import
-                    </span>
-                    <span className="shortcut-chip">
-                        <kbd>⌘/Ctrl+,</kbd> Settings
-                    </span>
-                    <span className="shortcut-chip">
-                        <kbd>⌘/Ctrl+R</kbd> Reset
-                    </span>
-                </div>
-
-                <div className="footer-links">
-                    <button
-                        type="button"
-                        className="footer-link-btn"
-                        onClick={() => handleOpenExternalLink('https://developers.google.com/community/devfest')}
-                        title="Opens in system default browser via Wails BrowserOpenURL"
-                    >
-                        <span>🌐</span>
-                        <span>GDG DevFest</span>
-                        <span>↗</span>
-                    </button>
-                    <button
-                        type="button"
-                        className="footer-link-btn"
-                        onClick={() => handleOpenExternalLink('https://wails.io')}
-                        title="Opens in system default browser via Wails BrowserOpenURL"
-                    >
-                        <span>⚡</span>
-                        <span>Powered by Wails v2</span>
-                        <span>↗</span>
-                    </button>
-                </div>
-            </footer>
+            <Footer />
         </div>
     );
 }
