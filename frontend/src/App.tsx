@@ -80,6 +80,8 @@ function App() {
     const isDrawingRef = useRef<boolean>(false);
     const pendingParticipantsRef = useRef<Participant[] | null>(null);
     const drawTimersRef = useRef<number[]>([]);
+    const fullscreenSyncTimersRef = useRef<number[]>([]);
+    const fullscreenTransitionUntilRef = useRef<number>(0);
     const menuActionsRef = useRef<{
         drawWinner: () => void;
         importFile: () => void;
@@ -92,11 +94,52 @@ function App() {
         toggleFullscreen: () => {},
     });
 
+    async function syncFullscreenState() {
+        try {
+            const currentlyFullscreen = await WindowIsFullscreen();
+            setIsFullscreen(currentlyFullscreen);
+        } catch {
+            setIsFullscreen(Boolean(document.fullscreenElement));
+        }
+    }
+
+    function scheduleFullscreenSync(delays: number[]) {
+        fullscreenSyncTimersRef.current.forEach((id) => window.clearTimeout(id));
+        fullscreenSyncTimersRef.current = delays.map((delay) =>
+            window.setTimeout(() => {
+                void syncFullscreenState();
+            }, delay)
+        );
+    }
+
     // Load initial participants & storage path from Go backend & subscribe to Wails events
     useEffect(() => {
-        WindowIsFullscreen()
-            .then(setIsFullscreen)
-            .catch(() => {});
+        void syncFullscreenState();
+
+        // Keep fullscreen state synced when exiting/entering fullscreen via OS controls (Esc, green traffic-light button, Ctrl+Cmd+F)
+        const handleResize = () => {
+            if (Date.now() < fullscreenTransitionUntilRef.current) {
+                return;
+            }
+            scheduleFullscreenSync([0, 150, 450, 800]);
+        };
+
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') {
+                fullscreenTransitionUntilRef.current = 0;
+                scheduleFullscreenSync([50, 200, 500, 900]);
+            }
+        };
+
+        const handleFullscreenChange = () => {
+            fullscreenTransitionUntilRef.current = 0;
+            scheduleFullscreenSync([0, 150]);
+        };
+
+        window.addEventListener('resize', handleResize);
+        window.addEventListener('keydown', handleKeyDown);
+        document.addEventListener('fullscreenchange', handleFullscreenChange);
+        document.addEventListener('webkitfullscreenchange', handleFullscreenChange);
 
         GetParticipants()
             .then((list) => setParticipants(normalizeParticipants(list)))
@@ -143,13 +186,19 @@ function App() {
         }
 
         return () => {
+            window.removeEventListener('resize', handleResize);
+            window.removeEventListener('keydown', handleKeyDown);
+            document.removeEventListener('fullscreenchange', handleFullscreenChange);
+            document.removeEventListener('webkitfullscreenchange', handleFullscreenChange);
             unsubscribers.forEach((unsub) => unsub());
             drawTimersRef.current.forEach((id) => window.clearTimeout(id));
+            fullscreenSyncTimersRef.current.forEach((id) => window.clearTimeout(id));
         };
     }, []);
 
     // Wails Talk Concept: Controlling the Native OS Window from React
     async function handleToggleFullscreen() {
+        fullscreenTransitionUntilRef.current = Date.now() + 700;
         try {
             const currentlyFullscreen = await WindowIsFullscreen();
             if (currentlyFullscreen) {
@@ -159,6 +208,7 @@ function App() {
                 WindowFullscreen();
                 setIsFullscreen(true);
             }
+            scheduleFullscreenSync([750]);
         } catch {
             if (!document.fullscreenElement) {
                 await document.documentElement.requestFullscreen();
