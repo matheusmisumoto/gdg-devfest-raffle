@@ -5,6 +5,7 @@ import {
     GetParticipants,
     GetStoragePath,
     ImportParticipants,
+    MarkAsAbsent,
     ResetStatuses,
     UpdateParticipantStatus,
     UploadParticipantsFromFile,
@@ -340,6 +341,29 @@ function App() {
         }
     }
 
+    // US-5.1: Mark current round's winner as absent (excludes them from future rounds)
+    async function handleMarkCurrentWinnerAbsent() {
+        if (!currentWinner || currentWinner.status !== 'winner' || isDrawing) {
+            return;
+        }
+
+        setFeedback(null);
+        try {
+            const absentName = currentWinner.name;
+            const updated = await MarkAsAbsent(currentWinner.id);
+            setParticipants(normalizeParticipants(updated));
+            setFeedback({
+                type: 'success',
+                message: `Marked "${absentName}" as absent — excluded from future rounds. Ready to draw a replacement winner!`,
+            });
+        } catch (err) {
+            setFeedback({
+                type: 'error',
+                message: err instanceof Error ? err.message : String(err),
+            });
+        }
+    }
+
     // Derive live counts for each participant status
     const counts = useMemo(() => {
         return participants.reduce(
@@ -504,7 +528,7 @@ function App() {
                                 </div>
                             )}
 
-                            {/* US-4.1: Name Randomizer Stage Display */}
+                            {/* US-4.1 & US-5.1: Name Randomizer & Absent Stage Display */}
                             {isDrawing && rollingParticipant ? (
                                 <div className="raffle-stage-box rolling" aria-live="polite">
                                     <span className="reel-status-pill">🎲 Randomizing...</span>
@@ -520,6 +544,16 @@ function App() {
                                     {currentWinner.detail && (
                                         <p className="reel-detail">{currentWinner.detail}</p>
                                     )}
+                                </div>
+                            ) : currentWinner && currentWinner.status === 'absent' ? (
+                                <div className="raffle-stage-box absent-revealed" aria-live="polite">
+                                    <span className="reel-status-pill absent">🚫 Marked Absent</span>
+                                    <div className="reel-name absent">{currentWinner.name}</div>
+                                    <p className="stage-description">
+                                        {counts.eligible > 0
+                                            ? `${currentWinner.name} is not present and has been excluded from future rounds. Draw a replacement winner below!`
+                                            : `${currentWinner.name} was marked absent. No eligible participants remain in the pool.`}
+                                    </p>
                                 </div>
                             ) : (
                                 <div className="raffle-stage-box">
@@ -554,21 +588,37 @@ function App() {
                                         <span>Go to Settings to Upload Participants</span>
                                     </button>
                                 ) : (
-                                    <button
-                                        type="button"
-                                        className="devfest-btn draw-cta"
-                                        onClick={handleDrawWinner}
-                                        disabled={isDrawing || counts.eligible === 0}
-                                    >
-                                        <span>🎰</span>
-                                        <span>
-                                            {isDrawing
-                                                ? 'Drawing Winner...'
-                                                : currentWinner
-                                                ? 'Draw Next Round Winner'
-                                                : 'Draw Winner'}
-                                        </span>
-                                    </button>
+                                    <>
+                                        <button
+                                            type="button"
+                                            className="devfest-btn draw-cta"
+                                            onClick={handleDrawWinner}
+                                            disabled={isDrawing || counts.eligible === 0}
+                                        >
+                                            <span>🎰</span>
+                                            <span>
+                                                {isDrawing
+                                                    ? 'Drawing Winner...'
+                                                    : currentWinner?.status === 'absent'
+                                                    ? 'Draw Replacement Winner'
+                                                    : currentWinner?.status === 'winner'
+                                                    ? 'Draw Next Round Winner'
+                                                    : 'Draw Winner'}
+                                            </span>
+                                        </button>
+
+                                        {currentWinner && currentWinner.status === 'winner' && !isDrawing && (
+                                            <button
+                                                type="button"
+                                                className="devfest-btn absent-cta"
+                                                onClick={handleMarkCurrentWinnerAbsent}
+                                                title="Mark this round's winner as absent so they cannot participate in future rounds"
+                                            >
+                                                <span>🚫</span>
+                                                <span>Mark Winner as Absent</span>
+                                            </button>
+                                        )}
+                                    </>
                                 )}
 
                                 {participants.length > 0 && counts.eligible === 0 && !isDrawing && (

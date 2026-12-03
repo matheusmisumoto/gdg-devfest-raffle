@@ -182,3 +182,45 @@ func TestDrawWinner_ExcludesWinnersAndAbsent(t *testing.T) {
 		t.Fatalf("expected error when no eligible participants remain, got nil")
 	}
 }
+
+func TestMarkAsAbsent_TransitionsWinnerAndExcludesFromFutureDraws(t *testing.T) {
+	storageFile := filepath.Join(t.TempDir(), "participants.json")
+	app := NewAppWithStorage(storageFile)
+
+	_, err := app.ImportParticipants("Ada Lovelace,AI\nGrace Hopper,Cloud", true)
+	if err != nil {
+		t.Fatalf("unexpected error importing participants: %v", err)
+	}
+
+	// Draw first winner
+	firstWinner, err := app.DrawWinner()
+	if err != nil {
+		t.Fatalf("expected first winner, got error: %v", err)
+	}
+
+	// Mark the round winner as absent
+	updatedList, err := app.MarkAsAbsent(firstWinner.ID)
+	if err != nil {
+		t.Fatalf("expected no error marking winner absent, got: %v", err)
+	}
+
+	for _, p := range updatedList {
+		if p.ID == firstWinner.ID && p.Status != StatusAbsent {
+			t.Fatalf("expected %s status to become %q, got %q", p.Name, StatusAbsent, p.Status)
+		}
+	}
+
+	// Draw replacement winner: must pick the only remaining eligible participant
+	replacementWinner, err := app.DrawWinner()
+	if err != nil {
+		t.Fatalf("expected replacement winner, got error: %v", err)
+	}
+	if replacementWinner.ID == firstWinner.ID {
+		t.Fatalf("participant marked absent (%s) must not be drawn in future rounds", firstWinner.Name)
+	}
+
+	// Pool should now be empty (1 absent + 1 winner)
+	if _, err := app.DrawWinner(); err == nil {
+		t.Fatalf("expected no eligible participants left, got nil error")
+	}
+}

@@ -208,6 +208,15 @@ func (a *App) DrawWinner() (*Participant, error) {
 	return &winner, nil
 }
 
+// MarkAsAbsent marks the specified participant (such as the current round's winner)
+// as "absent" so they cannot participate in future raffle rounds, and persists to disk.
+func (a *App) MarkAsAbsent(id string) ([]Participant, error) {
+	if strings.TrimSpace(id) == "" {
+		return nil, errors.New("participant id is required")
+	}
+	return a.UpdateParticipantStatus(id, string(StatusAbsent))
+}
+
 // UpdateParticipantStatus manually changes an individual participant's status
 // ("participant", "winner", or "absent") and persists the change to disk.
 func (a *App) UpdateParticipantStatus(id string, status string) ([]Participant, error) {

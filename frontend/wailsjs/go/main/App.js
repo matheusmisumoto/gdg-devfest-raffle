@@ -22,6 +22,10 @@ export function ImportParticipants(arg1, arg2) {
   return window['go']['main']['App']['ImportParticipants'](arg1, arg2);
 }
 
+export function MarkAsAbsent(arg1) {
+  return window['go']['main']['App']['MarkAsAbsent'](arg1);
+}
+
 export function ResetStatuses() {
   return window['go']['main']['App']['ResetStatuses']();
 }

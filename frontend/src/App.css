@@ -370,6 +370,20 @@
     box-shadow: var(--shadow-lg);
 }
 
+.devfest-btn.absent-cta {
+    font-size: 1.05rem;
+    padding: 0.95rem 1.55rem;
+    border-radius: 16px;
+    background: var(--google-red);
+    color: #FFFFFF;
+    box-shadow: var(--shadow-md);
+}
+
+.devfest-btn.absent-cta:hover:not(:disabled) {
+    transform: translate(-2px, -2px);
+    box-shadow: var(--shadow-lg);
+}
+
 /* Raffle Stage Slot-Reel & Winner Card (US-4.1) */
 .raffle-stage-box {
     width: 100%;
@@ -393,6 +407,20 @@
 .raffle-stage-box.winner-revealed {
     background: var(--pastel-yellow);
     animation: winnerPop 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.raffle-stage-box.absent-revealed {
+    background: var(--pastel-red);
+}
+
+.reel-status-pill.absent {
+    background: var(--google-red);
+    color: #FFFFFF;
+}
+
+.reel-name.absent {
+    text-decoration: line-through;
+    opacity: 0.8;
 }
 
 @keyframes winnerPop {
