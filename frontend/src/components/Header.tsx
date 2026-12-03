@@ -1,3 +1,4 @@
+import devfestMark from '../assets/devfest-mark.svg';
 import { ActiveView } from '../types';
 
 interface HeaderProps {
@@ -23,14 +24,15 @@ export function Header({
                 <span />
             </div>
 
-            {/* Branded Top Header with View Switcher & Fullscreen Toggle */}
+            {/* Branded Top Header with Official DevFest Logo, View Switcher & Fullscreen Toggle */}
             <header className="devfest-header">
                 <div className="brand-lockup">
-                    <div className="gdg-brackets" aria-hidden="true">
-                        <span className="bracket-left">&lt;</span>
-                        <span className="bracket-slash">/</span>
-                        <span className="bracket-right">&gt;</span>
-                    </div>
+                    <img
+                        src={devfestMark}
+                        alt=""
+                        aria-hidden="true"
+                        className="devfest-logo-mark"
+                    />
                     <div className="brand-titles">
                         <div className="brand-title-row">
                             <h1 className="brand-name">DevFest</h1>

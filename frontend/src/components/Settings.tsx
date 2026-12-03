@@ -109,7 +109,6 @@ export function Settings({
             </div>
 
             <div className="card-body">
-                <span className="stage-tag yellow">&lt;Settings total={participants.length} /&gt;</span>
                 <h2 className="stage-headline">Participants &amp; Settings</h2>
 
                 <div className="settings-layout">
