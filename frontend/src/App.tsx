@@ -75,7 +75,10 @@ function App() {
     const [isDrawing, setIsDrawing] = useState<boolean>(false);
     const [rollingParticipant, setRollingParticipant] = useState<Participant | null>(null);
     const [currentWinnerId, setCurrentWinnerId] = useState<string | null>(null);
+    const [pendingWinnerId, setPendingWinnerId] = useState<string | null>(null);
     const [roundHistoryIds, setRoundHistoryIds] = useState<string[]>([]);
+    const isDrawingRef = useRef<boolean>(false);
+    const pendingParticipantsRef = useRef<Participant[] | null>(null);
     const drawTimersRef = useRef<number[]>([]);
     const menuActionsRef = useRef<{
         drawWinner: () => void;
@@ -108,7 +111,12 @@ function App() {
         try {
             unsubscribers.push(
                 EventsOn('raffle:updated', (updated: main.Participant[]) => {
-                    setParticipants(normalizeParticipants(updated));
+                    const normalized = normalizeParticipants(updated);
+                    if (isDrawingRef.current) {
+                        pendingParticipantsRef.current = normalized;
+                        return;
+                    }
+                    setParticipants(normalized);
                 }),
                 EventsOn('menu:draw-winner', () => {
                     setActiveView('stage');
@@ -270,11 +278,18 @@ function App() {
 
     // US-3.2: Reset all participants back to eligible "participant" status (triggers native OS confirmation)
     async function handleResetAllStatuses() {
+        if (isDrawingRef.current) {
+            return;
+        }
         setFeedback(null);
         try {
             const updated = await ResetStatuses();
             const normalized = normalizeParticipants(updated);
             setParticipants(normalized);
+            if (normalized.every((p) => p.status === 'participant')) {
+                setCurrentWinnerId(null);
+                setRoundHistoryIds([]);
+            }
             setFeedback({
                 type: 'success',
                 message: 'All participant statuses are ready as eligible participants.',
@@ -289,6 +304,9 @@ function App() {
 
     // US-3.2: Clear entire participant list (triggers native OS confirmation)
     async function handleClearAllParticipants() {
+        if (isDrawingRef.current) {
+            return;
+        }
         setFeedback(null);
         try {
             const updated = await ClearParticipants();
@@ -313,13 +331,17 @@ function App() {
     // US-4.1: Trigger Name Randomizer with slot-reel shuffle animation
     async function handleDrawWinner() {
         const eligiblePool = participants.filter((p) => p.status === 'participant');
-        if (isDrawing || eligiblePool.length === 0) {
+        if (isDrawing || isDrawingRef.current || eligiblePool.length === 0) {
             return;
         }
 
         setFeedback(null);
+        isDrawingRef.current = true;
+        pendingParticipantsRef.current = null;
         setIsDrawing(true);
         setCurrentWinnerId(null);
+        setPendingWinnerId(null);
+        setRollingParticipant(eligiblePool[Math.floor(Math.random() * eligiblePool.length)]);
         drawTimersRef.current.forEach((id) => window.clearTimeout(id));
         drawTimersRef.current = [];
 
@@ -332,6 +354,7 @@ function App() {
                 status: (drawn.status as ParticipantStatus) || 'winner',
                 updatedAt: drawn.updatedAt,
             };
+            setPendingWinnerId(winner.id);
 
             // Build easing slot-reel delays (~1.75s total) cycling through eligible names
             const stepDelays = [
@@ -350,19 +373,36 @@ function App() {
             });
 
             const revealTimerId = window.setTimeout(async () => {
+                isDrawingRef.current = false;
+                const bufferedParticipants = pendingParticipantsRef.current;
+                pendingParticipantsRef.current = null;
+
                 setRollingParticipant(null);
+                setPendingWinnerId(null);
                 setCurrentWinnerId(winner.id);
                 setRoundHistoryIds((prev) => [winner.id, ...prev.filter((id) => id !== winner.id)]);
+                setParticipants((prev) =>
+                    bufferedParticipants ?? prev.map((p) => (p.id === winner.id ? winner : p))
+                );
                 setIsDrawing(false);
 
-                const refreshed = await GetParticipants();
-                setParticipants(normalizeParticipants(refreshed));
+                try {
+                    const refreshed = await GetParticipants();
+                    if (!isDrawingRef.current) {
+                        setParticipants(normalizeParticipants(refreshed));
+                    }
+                } catch {
+                    // Already updated from buffered snapshot / drawn winner
+                }
             }, cumulative + 180);
 
             drawTimersRef.current.push(revealTimerId);
         } catch (err) {
+            isDrawingRef.current = false;
+            pendingParticipantsRef.current = null;
             setIsDrawing(false);
             setRollingParticipant(null);
+            setPendingWinnerId(null);
             setFeedback({
                 type: 'error',
                 message: err instanceof Error ? err.message : String(err),
@@ -429,17 +469,19 @@ function App() {
     );
 
     const drawnHistory = useMemo(() => {
+        const hiddenId = isDrawing ? pendingWinnerId : null;
         const fromSession = roundHistoryIds
+            .filter((id) => id !== hiddenId)
             .map((id) => participants.find((p) => p.id === id))
             .filter((p): p is Participant => Boolean(p && p.status !== 'participant'));
 
         // Include any persisted winners/absent from disk not yet in session order
         const seenIds = new Set(fromSession.map((p) => p.id));
         const fromDisk = participants.filter(
-            (p) => p.status !== 'participant' && !seenIds.has(p.id)
+            (p) => p.status !== 'participant' && !seenIds.has(p.id) && p.id !== hiddenId
         );
         return [...fromSession, ...fromDisk];
-    }, [participants, roundHistoryIds]);
+    }, [participants, roundHistoryIds, isDrawing, pendingWinnerId]);
 
     // US-3.1: Filter participants by search query (name) and status pill
     const filteredParticipants = useMemo(() => {
@@ -483,25 +525,6 @@ function App() {
                 </div>
 
                 <div className="header-controls">
-                    {/* Live Status Counters */}
-                    <div className="status-counters" aria-label="Participant status counts">
-                        <div className="counter-pill eligible" title="Eligible participants for the next draw">
-                            <span className="counter-dot" />
-                            <span>Eligible</span>
-                            <span className="counter-value">{counts.eligible}</span>
-                        </div>
-                        <div className="counter-pill winners" title="Participants who won a raffle round">
-                            <span className="counter-dot" />
-                            <span>Winners</span>
-                            <span className="counter-value">{counts.winners}</span>
-                        </div>
-                        <div className="counter-pill absent" title="Participants marked absent">
-                            <span className="counter-dot" />
-                            <span>Absent</span>
-                            <span className="counter-value">{counts.absent}</span>
-                        </div>
-                    </div>
-
                     {/* View Navigation Switcher */}
                     <nav className="nav-tabs" aria-label="Main navigation">
                         <button
