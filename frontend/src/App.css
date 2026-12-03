@@ -1145,6 +1145,32 @@
     flex-wrap: wrap;
 }
 
+.shortcut-hints {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+}
+
+.shortcut-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--ink-secondary);
+    background: var(--bg-canvas);
+    border: 1px solid #CBD5E1;
+    border-radius: 6px;
+    padding: 0.16rem 0.48rem;
+}
+
+.shortcut-chip kbd {
+    font-family: var(--font-mono);
+    font-weight: 800;
+    color: var(--ink-primary);
+}
+
 .footer-link-btn {
     font-family: var(--font-mono);
     font-size: 0.75rem;

@@ -79,8 +79,19 @@ function App() {
     const [currentWinnerId, setCurrentWinnerId] = useState<string | null>(null);
     const [roundHistoryIds, setRoundHistoryIds] = useState<string[]>([]);
     const drawTimersRef = useRef<number[]>([]);
+    const menuActionsRef = useRef<{
+        drawWinner: () => void;
+        importFile: () => void;
+        resetStatuses: () => void;
+        toggleFullscreen: () => void;
+    }>({
+        drawWinner: () => {},
+        importFile: () => {},
+        resetStatuses: () => {},
+        toggleFullscreen: () => {},
+    });
 
-    // Load initial participants & storage path from Go backend & subscribe to Wails "raffle:updated" event
+    // Load initial participants & storage path from Go backend & subscribe to Wails events
     useEffect(() => {
         WindowIsFullscreen()
             .then(setIsFullscreen)
@@ -94,18 +105,39 @@ function App() {
             .then(setStoragePath)
             .catch(() => {});
 
-        // Wails Talk Concept: Subscribing to Go Backend Events via EventsOn
-        let unsubscribe: (() => void) | undefined;
+        // Wails Talk Concept: Subscribing to Go Backend & Native Menu Events via EventsOn
+        const unsubscribers: Array<() => void> = [];
         try {
-            unsubscribe = EventsOn('raffle:updated', (updated: main.Participant[]) => {
-                setParticipants(normalizeParticipants(updated));
-            });
+            unsubscribers.push(
+                EventsOn('raffle:updated', (updated: main.Participant[]) => {
+                    setParticipants(normalizeParticipants(updated));
+                }),
+                EventsOn('menu:draw-winner', () => {
+                    setActiveView('stage');
+                    menuActionsRef.current.drawWinner();
+                }),
+                EventsOn('menu:import-file', () => {
+                    setActiveView('settings');
+                    menuActionsRef.current.importFile();
+                }),
+                EventsOn('menu:navigate', (targetView: string) => {
+                    if (targetView === 'stage' || targetView === 'settings') {
+                        setActiveView(targetView);
+                    }
+                }),
+                EventsOn('menu:reset-statuses', () => {
+                    menuActionsRef.current.resetStatuses();
+                }),
+                EventsOn('menu:toggle-fullscreen', () => {
+                    menuActionsRef.current.toggleFullscreen();
+                })
+            );
         } catch {
             // Safe fallback outside Wails runtime
         }
 
         return () => {
-            if (unsubscribe) unsubscribe();
+            unsubscribers.forEach((unsub) => unsub());
             drawTimersRef.current.forEach((id) => window.clearTimeout(id));
         };
     }, []);
@@ -363,6 +395,22 @@ function App() {
             });
         }
     }
+
+    // Keep native menu action handlers up to date with latest React state
+    menuActionsRef.current = {
+        drawWinner: () => {
+            void handleDrawWinner();
+        },
+        importFile: () => {
+            void handleNativeFileUpload();
+        },
+        resetStatuses: () => {
+            void handleResetAllStatuses();
+        },
+        toggleFullscreen: () => {
+            void handleToggleFullscreen();
+        },
+    };
 
     // Derive live counts for each participant status
     const counts = useMemo(() => {
@@ -968,9 +1016,25 @@ function App() {
                 )}
             </main>
 
-            {/* Branded Footer with External Community Links via Wails BrowserOpenURL (US-1.3) */}
+            {/* Branded Footer with Shortcut Hints (US-6.1) & External Community Links via Wails BrowserOpenURL (US-1.3) */}
             <footer className="devfest-footer">
                 <span>Google Developer Groups • DevFest 2026</span>
+
+                <div className="shortcut-hints" aria-label="Native menu keyboard shortcuts">
+                    <span className="shortcut-chip">
+                        <kbd>⌘/Ctrl+D</kbd> Draw
+                    </span>
+                    <span className="shortcut-chip">
+                        <kbd>⌘/Ctrl+O</kbd> Import
+                    </span>
+                    <span className="shortcut-chip">
+                        <kbd>⌘/Ctrl+,</kbd> Settings
+                    </span>
+                    <span className="shortcut-chip">
+                        <kbd>⌘/Ctrl+R</kbd> Reset
+                    </span>
+                </div>
+
                 <div className="footer-links">
                     <button
                         type="button"
