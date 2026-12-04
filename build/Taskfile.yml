@@ -195,9 +195,13 @@ tasks:
   update:build-assets:
     summary: Updates the build assets
     dir: build
+    vars:
+      HOMEPAGE:
+        sh: awk -F'"' '/^[[:space:]]*homepage:/ {print $2}' config.yml
     cmds:
       - wails3 update build-assets -name "{{.APP_NAME}}" -binaryname "{{.APP_NAME}}" -config config.yml -dir .
       - rm -rf ios android
+      - '{{if .HOMEPAGE}}perl -pi -e "s|homepage: \"https://wails.io\"|homepage: \"{{.HOMEPAGE}}\"|" linux/nfpm/nfpm.yaml{{end}}'
 
   build:server:
     summary: Builds the application in server mode (no GUI, HTTP server only)
