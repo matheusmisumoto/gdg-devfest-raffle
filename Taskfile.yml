@@ -20,7 +20,7 @@ tasks:
   build:
     summary: Builds the application
     cmds:
-      - task: "{{.GOOS}}:build"
+      - task: '{{if and (eq .GOOS "darwin") (ne .DEV "true")}}darwin:package{{else}}{{.GOOS}}:build{{end}}'
 
   package:
     summary: Packages a production build of the application
