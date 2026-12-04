@@ -10,9 +10,9 @@ version: "1.0.0"
 section: "default"
 priority: "extra"
 maintainer: ${GIT_COMMITTER_NAME} <${GIT_COMMITTER_EMAIL}>
-description: "Live stage raffle desktop application for DevFest 2026, built with Go and Wails v3."
-vendor: "Google Developer Groups (GDG)"
-homepage: "https://wails.io"
+description: "Live stage raffle desktop application for DevFest, built with Go and Wails v3."
+vendor: "Matheus Misumoto"
+homepage: "https://matheusmisumoto.dev"
 license: "MIT"
 release: "1"
 

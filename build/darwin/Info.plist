@@ -5,15 +5,15 @@
 		<key>CFBundleExecutable</key>
 		<string>devfest-raffle-app</string>
 		<key>CFBundleGetInfoString</key>
-		<string>Live stage raffle desktop application for DevFest 2026, built with Go and Wails v3.</string>
+		<string>Live stage raffle desktop application for DevFest, built with Go and Wails v3.</string>
 		<key>CFBundleIconFile</key>
 		<string>icons</string>
 		<key>CFBundleIconName</key>
 		<string>appicon</string>
 		<key>CFBundleIdentifier</key>
-		<string>dev.gdg.devfest2026.raffle</string>
+		<string>dev.matheusmisumoto.devfest.raffle</string>
 		<key>CFBundleName</key>
-		<string>DevFest 2026 Raffle</string>
+		<string>DevFest Raffle</string>
 		<key>CFBundlePackageType</key>
 		<string>APPL</string>
 		<key>CFBundleShortVersionString</key>
@@ -25,6 +25,6 @@
 		<key>NSHighResolutionCapable</key>
 		<string>true</string>
 		<key>NSHumanReadableCopyright</key>
-		<string>Copyright © 2026 Matheus Misumoto • DevFest 2026</string>
+		<string>Matheus Misumoto</string>
 	</dict>
 </plist>
