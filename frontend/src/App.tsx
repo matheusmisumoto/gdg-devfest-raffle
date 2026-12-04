@@ -2,9 +2,11 @@ import { Events } from '@wailsio/runtime';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
     ClearParticipants,
+    DrawWinner,
     GetParticipants,
     GetStoragePath,
     ImportParticipants,
+    MarkAsAbsent,
     ResetStatuses,
     UpdateParticipantStatus,
     UploadParticipantsFromFile,
@@ -170,12 +172,27 @@ function App() {
                 return;
             }
 
-            // TODO (Checkpoint 3.3): Call await DrawWinner() from Go bindings and reveal the winner!
+            const drawn = await DrawWinner();
+            if (!drawn) {
+                setRollingParticipant(null);
+                setFeedback({
+                    type: 'error',
+                    key: 'noEligibleWinner',
+                });
+                return;
+            }
+
+            const winner: Participant = {
+                id: drawn.id,
+                name: drawn.name,
+                status: (drawn.status as ParticipantStatus) || 'winner',
+                updatedAt: drawn.updatedAt,
+            };
+
             setRollingParticipant(null);
-            setFeedback({
-                type: 'error',
-                message: 'TODO (Checkpoint 3): Connect DrawWinner() in App.tsx!',
-            });
+            setCurrentWinnerId(winner.id);
+            setRoundHistoryIds((prev) => [winner.id, ...prev.filter((id) => id !== winner.id)]);
+            setParticipants((prev) => prev.map((p) => (p.id === winner.id ? winner : p)));
         } catch (err) {
             setRollingParticipant(null);
             setFeedback({
@@ -195,10 +212,13 @@ function App() {
 
         setFeedback(null);
         try {
-            // TODO (Checkpoint 3.4): Call await MarkAsAbsent(currentWinner.id) from Go bindings!
+            const absentName = currentWinner.name;
+            const updated = await MarkAsAbsent(currentWinner.id);
+            setParticipants(normalizeParticipants(updated));
             setFeedback({
-                type: 'error',
-                message: 'TODO (Checkpoint 3): Connect MarkAsAbsent() in App.tsx!',
+                type: 'success',
+                key: 'markedAbsent',
+                name: absentName,
             });
         } catch (err) {
             setFeedback({

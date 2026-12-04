@@ -2,8 +2,10 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
+	"math/big"
 	"os"
 	"strings"
 	"sync"
@@ -210,17 +212,48 @@ func (a *App) ImportParticipants(content string, replace bool) ([]Participant, e
 //
 // Wails Talk Concept #5: Go Standard Library Power (crypto/rand) + Typed Struct Return
 func (a *App) DrawWinner() (*Participant, error) {
-	// TODO (Checkpoint 3.1): Filter eligible participants (Status == StatusParticipant),
-	// pick one unbiased winner with crypto/rand, mark them StatusWinner, save, and return.
-	return nil, errors.New("TODO (Checkpoint 3): implement DrawWinner")
+	msg := a.messages()
+	a.mu.Lock()
+
+	var eligibleIndices []int
+	for i, p := range a.participants {
+		if p.Status == StatusParticipant {
+			eligibleIndices = append(eligibleIndices, i)
+		}
+	}
+	if len(eligibleIndices) == 0 {
+		a.mu.Unlock()
+		return nil, errors.New(msg.errNoEligibleParticipants)
+	}
+
+	randomPick, err := rand.Int(rand.Reader, big.NewInt(int64(len(eligibleIndices))))
+	if err != nil {
+		a.mu.Unlock()
+		return nil, fmt.Errorf(msg.errRandomDrawFmt, err)
+	}
+
+	winnerIdx := eligibleIndices[randomPick.Int64()]
+	a.participants[winnerIdx].Status = StatusWinner
+	a.participants[winnerIdx].UpdatedAt = time.Now().Format(time.RFC3339)
+	winner := a.participants[winnerIdx]
+
+	snapshot, err := a.saveAndSnapshotLocked()
+	a.mu.Unlock()
+	if err != nil {
+		return nil, fmt.Errorf(msg.errPersistWinnerFmt, err)
+	}
+
+	a.emitParticipantsUpdated(snapshot)
+	return &winner, nil
 }
 
 // MarkAsAbsent marks a participant (such as the current round's winner) as "absent"
 // so they cannot participate in future raffle rounds.
 func (a *App) MarkAsAbsent(id string) ([]Participant, error) {
-	// TODO (Checkpoint 3.2): Validate id and update status to StatusAbsent via a.UpdateParticipantStatus
-	_ = id
-	return nil, errors.New("TODO (Checkpoint 3): implement MarkAsAbsent")
+	if strings.TrimSpace(id) == "" {
+		return nil, errors.New(a.messages().errParticipantIDRequired)
+	}
+	return a.UpdateParticipantStatus(id, string(StatusAbsent))
 }
 
 // UpdateParticipantStatus manually sets a participant's status ("participant", "winner", or "absent").
