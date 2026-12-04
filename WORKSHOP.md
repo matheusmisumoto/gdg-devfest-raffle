@@ -1,32 +1,32 @@
-# DevFest 2026 Raffle App — Wails v3 Workshop 🎯
+# DevFest 2026 Raffle App — Workshop de Wails v3 🎯
 
 ## Branch: `workshop/checkpoint-2` (00:22 – 00:37)
 
-Checkpoint 1 is complete: the native desktop window opens and our Go `App` service is registered!
+O Checkpoint 1 está concluído: a janela desktop nativa abre e nosso serviço Go `App` já está registrado!
 
-### Workshop Roadmap
+### Roteiro do Workshop
 
-| Branch | Time | Topic |
+| Branch | Tempo | Tópico |
 | :--- | :--- | :--- |
-| `workshop/checkpoint-1` | `00:00 – 00:22` | ✅ Intro Tour + Creating the Native Window & Registering a Go Service |
-| **`workshop/checkpoint-2`** *(You are here)* | `00:22 – 00:37` | Native OS File Dialogs (`Dialog.OpenFile`) & Local Filesystem Access |
-| `workshop/checkpoint-3` | `00:37 – 00:50` | Go ↔ TypeScript Service Bindings (`DrawWinner` & `MarkAsAbsent`) |
-| `workshop/checkpoint-4` | `00:50 – 01:00` | Native Application Menu, Keyboard Shortcuts & Production Build |
-| `main` | Reference | Complete Final Solution |
+| `workshop/checkpoint-1` | `00:00 – 00:22` | ✅ Tour Inicial + Criação da Janela Nativa e Registro de um Serviço Go |
+| **`workshop/checkpoint-2`** *(Você está aqui)* | `00:22 – 00:37` | Diálogos Nativos de Arquivo (`Dialog.OpenFile`) e Acesso ao Disco Local |
+| `workshop/checkpoint-3` | `00:37 – 00:50` | Bindings de Serviço Go ↔ TypeScript (`DrawWinner` e `MarkAsAbsent`) |
+| `workshop/checkpoint-4` | `00:50 – 01:00` | Menu Nativo da Aplicação, Atalhos de Teclado e Build de Produção |
+| `main` | Referência | Solução Final Completa |
 
 ---
 
-## Checkpoint 2: Native OS File Dialogs & Local Filesystem (00:22 – 00:37)
+## Checkpoint 2: Diálogos Nativos de Arquivo e Sistema de Arquivos Local (00:22 – 00:37)
 
-In a normal web browser, JavaScript is trapped inside a security sandbox—it cannot open native OS dialogs configured from a backend or arbitrarily read/write files in the user's application data folder.
+Em um navegador web tradicional, o JavaScript fica isolado em uma sandbox de segurança — ele não consegue abrir diálogos nativos controlados pelo backend nem ler/gravar arquivos livremente na pasta de dados da aplicação do usuário.
 
-In Wails, your Go backend runs natively on the host OS! Let's implement **`UploadParticipantsFromFile`** in Go and connect it to our React **Settings** screen.
+No Wails, seu backend Go roda nativamente no sistema operacional! Vamos implementar o método **`UploadParticipantsFromFile`** em Go e conectá-lo à tela de **Configurações** no React.
 
 ---
 
-### Step 2.1 — Open a Native File Picker & Read the File in Go (`app.go`)
+### Passo 2.1 — Abrir o Seletor Nativo de Arquivo e Ler do Disco em Go (`app.go`)
 
-1. Open **`app.go`** and add `"os"` to the `import (...)` block at the top of the file:
+1. Abra o arquivo **`app.go`** e adicione `"os"` ao bloco `import (...)` no topo do arquivo:
    ```go
    import (
    	"context"
@@ -41,7 +41,7 @@ In Wails, your Go backend runs natively on the host OS! Let's implement **`Uploa
    )
    ```
 
-2. Scroll down to `UploadParticipantsFromFile(replace bool)` (`TODO (Checkpoint 2.1)`) and replace the function body with:
+2. Role até `UploadParticipantsFromFile(replace bool)` (`TODO (Checkpoint 2.1)`) e substitua a função por:
    ```go
    func (a *App) UploadParticipantsFromFile(replace bool) ([]Participant, error) {
    	msg := a.messages()
@@ -60,7 +60,7 @@ In Wails, your Go backend runs natively on the host OS! Let's implement **`Uploa
    	if err != nil {
    		return nil, fmt.Errorf(msg.errOpenFileDialogFmt, err)
    	}
-   	// If the user cancelled the dialog, keep the current list unchanged
+   	// Se o usuário cancelar o diálogo, mantemos a lista atual inalterada
    	if selectedFile == "" {
    		return a.GetParticipants(), nil
    	}
@@ -74,13 +74,13 @@ In Wails, your Go backend runs natively on the host OS! Let's implement **`Uploa
    }
    ```
 
-> **Bonus Look (`helpers.go`):** Check out `defaultStoragePath()` in `helpers.go`! `ImportParticipants` uses Go's `os.UserConfigDir()` to automatically save `participants.json` on disk (`~/Library/Application Support/devfest-raffle-app/participants.json` on macOS, `%AppData%` on Windows, `~/.config` on Linux) so closing the app never loses raffle progress.
+> **Dica Extra (`helpers.go`):** Dê uma olhada na função `defaultStoragePath()` em `helpers.go`! O `ImportParticipants` usa o `os.UserConfigDir()` do Go para salvar automaticamente o `participants.json` no disco (`~/Library/Application Support/devfest-raffle-app/participants.json` no macOS, `%AppData%` no Windows e `~/.config` no Linux), garantindo que fechar o app nunca apague o andamento do sorteio.
 
 ---
 
-### Step 2.2 — Call `UploadParticipantsFromFile` from React (`frontend/src/App.tsx`)
+### Passo 2.2 — Chamar `UploadParticipantsFromFile` pelo React (`frontend/src/App.tsx`)
 
-1. Open **`frontend/src/App.tsx`** and add `UploadParticipantsFromFile` to the generated bindings import at the top of the file:
+1. Abra **`frontend/src/App.tsx`** e adicione `UploadParticipantsFromFile` na importação dos bindings gerados no topo do arquivo:
    ```ts
    import {
        ClearParticipants,
@@ -93,7 +93,7 @@ In Wails, your Go backend runs natively on the host OS! Let's implement **`Uploa
    } from '../bindings/devfest-raffle-app/app';
    ```
 
-2. Find `handleNativeFileUpload()` (`TODO (Checkpoint 2.2)`) and replace the `TODO` inside the `try` block with:
+2. Encontre `handleNativeFileUpload()` (`TODO (Checkpoint 2.2)`) e substitua o `TODO` dentro do bloco `try` por:
    ```ts
            const beforeCount = participants.length;
            const updated = await UploadParticipantsFromFile(replaceOnImport);
@@ -111,18 +111,18 @@ In Wails, your Go backend runs natively on the host OS! Let's implement **`Uploa
 
 ---
 
-## ✅ Test Your Work!
+## ✅ Teste o Seu Código!
 
-1. Run `task dev` (if not already running).
-2. Click the **Settings** tab in the top-right header.
-3. Click **"Choose .CSV / .TXT via Native Dialog"** and select **`sample-participants.csv`** from the project root.
-4. Watch all **25 DevFest attendees** load into the Participant Directory table and auto-save to `participants.json`! Try closing and reopening the app—everyone is still there!
+1. Rode `task dev` (caso ainda não esteja em execução).
+2. Clique na aba **Configurações** no canto superior direito.
+3. Clique no botão de seleção nativa de arquivo `.CSV / .TXT` e escolha o arquivo **`sample-participants.csv`** na raiz do projeto.
+4. Veja os **25 participantes do DevFest** carregarem na tabela e serem salvos automaticamente em `participants.json`! Experimente fechar e reabrir o aplicativo — todos continuarão lá!
 
 ---
 
-## ⏭️ Next Step
+## ⏭️ Próximo Passo
 
-Move on to **Checkpoint 3** to build the cryptographic Name Randomizer and Absent workflow:
+Avance para o **Checkpoint 3** para construir o sorteador criptográfico de nomes e o fluxo de marcação de ausentes:
 
 ```bash
 git checkout workshop/checkpoint-3
