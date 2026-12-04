@@ -5,11 +5,11 @@
 	"info": {
 		"0409": {
 			"ProductVersion": "1.0.0",
-			"CompanyName": "Google Developer Groups (GDG)",
-			"FileDescription": "Live stage raffle desktop application for DevFest 2026, built with Go and Wails v3.",
-			"LegalCopyright": "Copyright © 2026 Matheus Misumoto • DevFest 2026",
-			"ProductName": "DevFest 2026 Raffle",
-			"Comments": "Live stage raffle desktop application for DevFest 2026, built with Go and Wails v3."
+			"CompanyName": "Matheus Misumoto",
+			"FileDescription": "Live stage raffle desktop application for DevFest, built with Go and Wails v3.",
+			"LegalCopyright": "Matheus Misumoto",
+			"ProductName": "DevFest Raffle",
+			"Comments": "Live stage raffle desktop application for DevFest, built with Go and Wails v3."
 		}
 	}
 }
