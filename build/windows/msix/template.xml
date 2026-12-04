@@ -10,24 +10,24 @@
     <Installer
         Path="devfest-raffle-app"
         Arguments=""
-        InstallLocation="C:\Program Files\Google Developer Groups (GDG)\DevFest 2026 Raffle">
+        InstallLocation="C:\Program Files\Matheus Misumoto\DevFest Raffle">
     </Installer>
     <PackageInformation
-        PackageName="DevFest 2026 Raffle"
-        PackageDisplayName="DevFest 2026 Raffle"
-        PublisherName="CN=Google Developer Groups (GDG)"
-        PublisherDisplayName="Google Developer Groups (GDG)"
+        PackageName="DevFest Raffle"
+        PackageDisplayName="DevFest Raffle"
+        PublisherName="CN=Matheus Misumoto"
+        PublisherDisplayName="Matheus Misumoto"
         Version="1.0.0.0"
-        PackageDescription="Live stage raffle desktop application for DevFest 2026, built with Go and Wails v3.">
+        PackageDescription="Live stage raffle desktop application for DevFest, built with Go and Wails v3.">
         <Capabilities>
             <Capability Name="runFullTrust" />
             
         </Capabilities>
         <Applications>
             <Application
-                Id="dev.gdg.devfest2026.raffle"
-                Description="Live stage raffle desktop application for DevFest 2026, built with Go and Wails v3."
-                DisplayName="DevFest 2026 Raffle"
+                Id="dev.matheusmisumoto.devfest.raffle"
+                Description="Live stage raffle desktop application for DevFest, built with Go and Wails v3."
+                DisplayName="DevFest Raffle"
                 ExecutableName="devfest-raffle-app"
                 EntryPoint="Windows.FullTrustApplication">
                 
@@ -41,9 +41,9 @@
         </Dependencies>
         <Properties>
             <Framework>false</Framework>
-            <DisplayName>DevFest 2026 Raffle</DisplayName>
-            <PublisherDisplayName>Google Developer Groups (GDG)</PublisherDisplayName>
-            <Description>Live stage raffle desktop application for DevFest 2026, built with Go and Wails v3.</Description>
+            <DisplayName>DevFest Raffle</DisplayName>
+            <PublisherDisplayName>Matheus Misumoto</PublisherDisplayName>
+            <Description>Live stage raffle desktop application for DevFest, built with Go and Wails v3.</Description>
             <Logo>Assets\AppIcon.png</Logo>
         </Properties>
     </PackageInformation>
