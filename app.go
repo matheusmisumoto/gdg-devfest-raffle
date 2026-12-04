@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -149,10 +150,32 @@ func (a *App) GetParticipants() []Participant {
 //
 // Wails Talk Concept #4: Native OS Dialogs via Wails v3 Dialog Manager
 func (a *App) UploadParticipantsFromFile(replace bool) ([]Participant, error) {
-	// TODO (Checkpoint 2.1): Open native OS file dialog (.csv / .txt), read the selected file
-	// from disk with os.ReadFile, and pass its content to a.ImportParticipants(..., replace).
-	_ = replace
-	return nil, errors.New("TODO (Checkpoint 2): implement UploadParticipantsFromFile")
+	msg := a.messages()
+	if a.wailsApp == nil {
+		return nil, errors.New(msg.errRuntimeNotInit)
+	}
+
+	dialog := a.wailsApp.Dialog.OpenFile().
+		SetTitle(msg.openFileTitle).
+		AddFilter(msg.openFileFilter, "*.csv;*.txt")
+	if a.mainWindow != nil {
+		dialog.AttachToWindow(a.mainWindow)
+	}
+
+	selectedFile, err := dialog.PromptForSingleSelection()
+	if err != nil {
+		return nil, fmt.Errorf(msg.errOpenFileDialogFmt, err)
+	}
+	if selectedFile == "" {
+		return a.GetParticipants(), nil
+	}
+
+	rawBytes, err := os.ReadFile(selectedFile)
+	if err != nil {
+		return nil, fmt.Errorf(msg.errReadFileFmt, selectedFile, err)
+	}
+
+	return a.ImportParticipants(string(rawBytes), replace)
 }
 
 // ImportParticipants parses CSV/TXT content, updates the participant list, and saves to disk.

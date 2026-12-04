@@ -7,6 +7,7 @@ import {
     ImportParticipants,
     ResetStatuses,
     UpdateParticipantStatus,
+    UploadParticipantsFromFile,
 } from '../bindings/devfest-raffle-app/app';
 import type { Participant as BoundParticipant } from '../bindings/devfest-raffle-app/models';
 import '../bindings/events';
@@ -93,16 +94,23 @@ function App() {
         mainScrollRef.current?.scrollTo({ top: 0 });
     }, [activeView]);
 
-    // 2. Native OS File Picker Upload
+    // 2. Native OS File Picker Upload (Calls Go's UploadParticipantsFromFile -> Dialog.OpenFile)
     async function handleNativeFileUpload() {
         setFeedback(null);
         setIsUploading(true);
         try {
-            // TODO (Checkpoint 2.2): Call UploadParticipantsFromFile(replaceOnImport) from Go bindings
-            setFeedback({
-                type: 'error',
-                message: 'TODO (Checkpoint 2): Connect UploadParticipantsFromFile in App.tsx!',
-            });
+            const beforeCount = participants.length;
+            const updated = await UploadParticipantsFromFile(replaceOnImport);
+            const normalized = normalizeParticipants(updated);
+            setParticipants(normalized);
+
+            if (normalized.length !== beforeCount || replaceOnImport) {
+                setFeedback(
+                    replaceOnImport
+                        ? { type: 'success', key: 'nativeReplaced', count: normalized.length }
+                        : { type: 'success', key: 'nativeLoaded', count: normalized.length }
+                );
+            }
         } catch (err) {
             setFeedback({
                 type: 'error',
