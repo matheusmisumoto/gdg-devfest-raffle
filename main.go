@@ -35,8 +35,8 @@ func main() {
 
 	// Wails Talk Concept #2: Declarative Native Application & Service Configuration (Wails v3)
 	wailsApp := application.New(application.Options{
-		Name:        "DevFest 2026 Raffle",
-		Description: "Live stage raffle desktop application for DevFest 2026 • Google Developer Groups (GDG)\n\nCopyright © 2026 Matheus Misumoto",
+		Name:        "DevFest Raffle",
+		Description: "Live stage raffle desktop application for DevFest • Google Developer Groups (GDG)\n\nMatheus Misumoto - https://matheusmisumoto.dev",
 		Icon:        appIcon,
 		Services: []application.Service{
 			// TODO (Checkpoint 1.1): Register raffleService as a Wails v3 service

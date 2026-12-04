@@ -8,16 +8,16 @@
     !define INFO_PROJECTNAME "devfest-raffle-app"
 !endif
 !ifndef INFO_COMPANYNAME
-    !define INFO_COMPANYNAME "Google Developer Groups (GDG)"
+    !define INFO_COMPANYNAME "Matheus Misumoto"
 !endif
 !ifndef INFO_PRODUCTNAME
-    !define INFO_PRODUCTNAME "DevFest 2026 Raffle"
+    !define INFO_PRODUCTNAME "DevFest Raffle"
 !endif
 !ifndef INFO_PRODUCTVERSION
     !define INFO_PRODUCTVERSION "1.0.0"
 !endif
 !ifndef INFO_COPYRIGHT
-    !define INFO_COPYRIGHT "Copyright © 2026 Matheus Misumoto • DevFest 2026"
+    !define INFO_COPYRIGHT "Matheus Misumoto"
 !endif
 !ifndef PRODUCT_EXECUTABLE
     !define PRODUCT_EXECUTABLE "${INFO_PROJECTNAME}.exe"

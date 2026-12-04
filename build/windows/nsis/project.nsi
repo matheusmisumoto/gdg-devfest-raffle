@@ -100,6 +100,11 @@ Section
     !insertmacro wails.associateCustomProtocols
     
     !insertmacro wails.writeUninstaller
+    !if "${WAILS_INSTALL_SCOPE}" == "user"
+        WriteRegStr HKCU "${UNINST_KEY}" "URLInfoAbout" "https://matheusmisumoto.dev"
+    !else
+        WriteRegStr HKLM "${UNINST_KEY}" "URLInfoAbout" "https://matheusmisumoto.dev"
+    !endif
 SectionEnd
 
 Section "uninstall" 

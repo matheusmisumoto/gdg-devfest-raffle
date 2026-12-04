@@ -5,12 +5,13 @@ version: '3'
 
 # This information is used to generate the build assets.
 info:
-  companyName: "Google Developer Groups (GDG)"
-  productName: "DevFest 2026 Raffle"
-  productIdentifier: "dev.gdg.devfest2026.raffle"
-  description: "Live stage raffle desktop application for DevFest 2026, built with Go and Wails v3."
-  copyright: "Copyright © 2026 Matheus Misumoto • DevFest 2026"
-  comments: "Live stage raffle desktop application for DevFest 2026, built with Go and Wails v3."
+  companyName: "Matheus Misumoto"
+  productName: "DevFest Raffle"
+  productIdentifier: "dev.matheusmisumoto.devfest.raffle"
+  homepage: "https://matheusmisumoto.dev"
+  description: "Live stage raffle desktop application for DevFest, built with Go and Wails v3."
+  copyright: "Matheus Misumoto"
+  comments: "Live stage raffle desktop application for DevFest, built with Go and Wails v3."
   version: "1.0.0"
   # cfBundleIconName: "appicon" # The macOS icon name in Assets.car icon bundles (optional)
   #                               # Should match the name of your .icon file without the extension

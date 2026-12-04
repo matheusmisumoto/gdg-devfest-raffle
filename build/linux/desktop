@@ -1,7 +1,7 @@
 [Desktop Entry]
 Version=1.0
-Name=DevFest 2026 Raffle
-Comment=Live stage raffle desktop application for DevFest 2026, built with Go and Wails v3.
+Name=DevFest Raffle
+Comment=Live stage raffle desktop application for DevFest, built with Go and Wails v3.
 # The Exec line includes %u to pass the URL to the application
 Exec=/usr/local/bin/devfest-raffle-app %u
 Terminal=false
