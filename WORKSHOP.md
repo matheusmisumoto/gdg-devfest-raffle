@@ -1,36 +1,36 @@
-# DevFest 2026 Raffle App — Wails v3 Workshop 🎯
+# DevFest 2026 Raffle App — Workshop de Wails v3 🎯
 
 ## Branch: `workshop/checkpoint-4` (00:50 – 01:00)
 
-Checkpoints 1, 2, & 3 are complete: you have a working native desktop Raffle App with local JSON persistence, native OS file dialogs, random winner draws, and absent replacement draws!
+Os Checkpoints 1, 2 e 3 estão concluídos: você já tem um aplicativo desktop nativo de Sorteio funcionando com persistência local em JSON, diálogos nativos do sistema operacional, sorteio aleatório de ganhadores e substituição de ausentes!
 
-### Workshop Roadmap
+### Roteiro do Workshop
 
-| Branch | Time | Topic |
+| Branch | Tempo | Tópico |
 | :--- | :--- | :--- |
-| `workshop/checkpoint-1` | `00:00 – 00:22` | ✅ Intro Tour + Creating the Native Window & Registering a Go Service |
-| `workshop/checkpoint-2` | `00:22 – 00:37` | ✅ Native OS File Dialogs (`Dialog.OpenFile`) & Local Filesystem Access |
-| `workshop/checkpoint-3` | `00:37 – 00:50` | ✅ Go ↔ TypeScript Service Bindings (`DrawWinner` & `MarkAsAbsent`) |
-| **`workshop/checkpoint-4`** *(You are here)* | `00:50 – 01:00` | Native Application Menu, Keyboard Shortcuts & Production Build |
-| `main` | Reference | Complete Final Solution |
+| `workshop/checkpoint-1` | `00:00 – 00:22` | ✅ Tour Inicial + Criação da Janela Nativa e Registro de um Serviço Go |
+| `workshop/checkpoint-2` | `00:22 – 00:37` | ✅ Diálogos Nativos de Arquivo (`Dialog.OpenFile`) e Acesso ao Disco Local |
+| `workshop/checkpoint-3` | `00:37 – 00:50` | ✅ Bindings de Serviço Go ↔ TypeScript (`DrawWinner` e `MarkAsAbsent`) |
+| **`workshop/checkpoint-4`** *(Você está aqui)* | `00:50 – 01:00` | Menu Nativo da Aplicação, Atalhos de Teclado e Build de Produção |
+| `main` | Referência | Solução Final Completa |
 
 ---
 
-## Checkpoint 4: Native Menu & Bidirectional Events (00:50 – 00:57)
+## Checkpoint 4: Menu Nativo e Barramento de Eventos Bidirecional (00:50 – 00:57)
 
-So far, React has initiated communication with Go (`Frontend → Go` via bound service methods).
+Até aqui, o React iniciou a comunicação com o Go (`Frontend → Go` por meio dos métodos de serviço exportados).
 
-What if **Go needs to push an action to React**—for example, when the user presses **`⌘D` / `Ctrl+D`** in the native OS application menu bar? That's where Wails' **Event Bus** shines:
-- **Go emits:** `wailsApp.Event.Emit("menu:draw-winner")`
-- **React listens:** `Events.On("menu:draw-winner", () => { ... })`
+Mas e quando o **Go precisa disparar uma ação no React** — por exemplo, quando a pessoa pressiona **`⌘D` / `Ctrl+D`** na barra de menus nativa do sistema operacional? É aí que entra o **Barramento de Eventos (Event Bus)** do Wails:
+- **O Go emite:** `wailsApp.Event.Emit("menu:draw-winner")`
+- **O React escuta:** `Events.On("menu:draw-winner", () => { ... })`
 
-*(Notice in `main.go`'s `init()` function, custom events are registered with `application.RegisterEvent[...]` so TypeScript even gets strongly typed event payloads!)*
+*(Repare na função `init()` do `main.go`: os eventos customizados são registrados com `application.RegisterEvent[...]` para que o TypeScript também ganhe tipagem forte nos eventos!)*
 
 ---
 
-### Step 4.1 — Add Native Menu Items & Shortcuts in Go (`main.go`)
+### Passo 4.1 — Adicionar Itens de Menu Nativo e Atalhos em Go (`main.go`)
 
-Open **`main.go`**, locate `TODO (Checkpoint 4.1)` inside `buildAppMenu(...)`, and replace the `TODO` and `_ = raffleMenu` with the native menu items and keyboard accelerators:
+Abra **`main.go`**, localize `TODO (Checkpoint 4.1)` dentro de `buildAppMenu(...)` e substitua o `TODO` e `_ = raffleMenu` pelos itens do menu nativo e seus atalhos de teclado:
 
 ```go
 	raffleMenu := appMenu.AddSubmenu(msg.menuRaffle)
@@ -68,13 +68,13 @@ Open **`main.go`**, locate `TODO (Checkpoint 4.1)` inside `buildAppMenu(...)`, a
 		})
 ```
 
-> **macOS Pro-Tip (`main.go` line 138):** Notice `appMenu.AddRole(application.EditMenu)` right below—on macOS, custom app menus must include `EditMenu` so `⌘C`, `⌘V`, and `⌘A` shortcuts continue working inside WebView `<input>` boxes!
+> **Dica de Ouro no macOS (`main.go` linha 138):** Repare em `appMenu.AddRole(application.EditMenu)` logo abaixo — no macOS, menus customizados precisam incluir `EditMenu` para que os atalhos `⌘C`, `⌘V` e `⌘A` continuem funcionando normalmente dentro de campos `<input>` na WebView!
 
 ---
 
-### Step 4.2 — Subscribe to Menu Events in React (`frontend/src/App.tsx`)
+### Passo 4.2 — Assinar os Eventos do Menu no React (`frontend/src/App.tsx`)
 
-Open **`frontend/src/App.tsx`**, find `TODO (Checkpoint 4.2)` inside `useEffect(...)`, and add the `Events.On(...)` listeners right after `Events.On('raffle:updated', ...)`:
+Abra **`frontend/src/App.tsx`**, encontre `TODO (Checkpoint 4.2)` dentro de `useEffect(...)` e adicione os listeners `Events.On(...)` logo após `Events.On('raffle:updated', ...)`:
 
 ```ts
             unsubscribers.push(
@@ -105,22 +105,22 @@ Open **`frontend/src/App.tsx`**, find `TODO (Checkpoint 4.2)` inside `useEffect(
 
 ---
 
-## 🎉 Finale: Package Your Native Desktop App & Run a Raffle! (00:57 – 01:00)
+## 🎉 Final: Empacote Sua Aplicação Desktop Nativa e Faça o Sorteio! (00:57 – 01:00)
 
-1. Test your keyboard shortcuts in `task dev`:
-   - Press **`⌘/Ctrl + O`** to import `sample-participants.csv`.
-   - Press **`⌘/Ctrl + F`** to enter Stage Fullscreen mode.
-   - Press **`⌘/Ctrl + D`** hands-free to draw a DevFest prize winner!
+1. Teste seus atalhos de teclado no `task dev`:
+   - Pressione **`⌘/Ctrl + O`** para importar `sample-participants.csv`.
+   - Pressione **`⌘/Ctrl + F`** para entrar no Modo Palco (Tela Cheia).
+   - Pressione **`⌘/Ctrl + D`** para sortear uma pessoa ganhadora no palco!
 
-2. Stop `task dev` and package your production desktop application bundle:
+2. Encerre o `task dev` e empacote o bundle de produção da sua aplicação desktop:
    ```bash
    task package
-   # (or `task build` for a quick binary in ./bin/)
+   # (ou `task build` para um binário rápido na pasta ./bin/)
    ```
 
-3. Check the **`bin/`** directory: you now have a standalone native desktop app (`.app` on macOS, `.exe` on Windows, binary on Linux) with custom DevFest icons, bilingual EN/PT-BR menus, and zero external runtime dependencies!
+3. Confira a pasta **`bin/`**: agora você tem um aplicativo desktop nativo independente (`.app` no macOS, `.exe` no Windows, binário no Linux) com ícone customizado do DevFest, menus bilíngues EN/PT-BR e zero dependências externas de runtime!
 
-> Need to compare against the completed solution? Check out `main`:
+> Quer comparar com a solução final completa? Faça checkout na branch `main`:
 > ```bash
 > git checkout main
 > ```
