@@ -1,99 +1,129 @@
 # DevFest 2026 Raffle App — Wails v3 Workshop 🎯
 
-## Branch: `workshop/checkpoint-1` (00:00 – 00:22)
+## Branch: `workshop/checkpoint-2` (00:22 – 00:37)
 
-Welcome to the **60-Minute Introductory Wails v3 Workshop**! Today we are building a native desktop **DevFest 2026 Raffle Application** combining **Go** on the backend with **React + TypeScript** on the frontend—all compiled into a single, lightweight native executable.
+Checkpoint 1 is complete: the native desktop window opens and our Go `App` service is registered!
 
 ### Workshop Roadmap
 
 | Branch | Time | Topic |
 | :--- | :--- | :--- |
-| **`workshop/checkpoint-1`** *(You are here)* | `00:00 – 00:22` | Intro Tour + Creating the Native Window & Registering a Go Service |
-| `workshop/checkpoint-2` | `00:22 – 00:37` | Native OS File Dialogs (`Dialog.OpenFile`) & Local Filesystem Access |
+| `workshop/checkpoint-1` | `00:00 – 00:22` | ✅ Intro Tour + Creating the Native Window & Registering a Go Service |
+| **`workshop/checkpoint-2`** *(You are here)* | `00:22 – 00:37` | Native OS File Dialogs (`Dialog.OpenFile`) & Local Filesystem Access |
 | `workshop/checkpoint-3` | `00:37 – 00:50` | Go ↔ TypeScript Service Bindings (`DrawWinner` & `MarkAsAbsent`) |
 | `workshop/checkpoint-4` | `00:50 – 01:00` | Native Application Menu, Keyboard Shortcuts & Production Build |
 | `main` | Reference | Complete Final Solution |
 
 ---
 
-## Part 0: Quick Tour of Wails v3 (00:00 – 00:10)
+## Checkpoint 2: Native OS File Dialogs & Local Filesystem (00:22 – 00:37)
 
-Before writing code, take a quick look at three files already in the starter project:
+In a normal web browser, JavaScript is trapped inside a security sandbox—it cannot open native OS dialogs configured from a backend or arbitrarily read/write files in the user's application data folder.
 
-1. **Single-Binary Asset Embedding (`main.go`)**:
+In Wails, your Go backend runs natively on the host OS! Let's implement **`UploadParticipantsFromFile`** in Go and connect it to our React **Settings** screen.
+
+---
+
+### Step 2.1 — Open a Native File Picker & Read the File in Go (`app.go`)
+
+1. Open **`app.go`** and add `"os"` to the `import (...)` block at the top of the file:
    ```go
-   //go:embed all:frontend/dist
-   var assets embed.FS
+   import (
+   	"context"
+   	"errors"
+   	"fmt"
+   	"os"
+   	"strings"
+   	"sync"
+   	"time"
+
+   	"github.com/wailsapp/wails/v3/pkg/application"
+   )
    ```
-   Wails uses Go's standard `embed.FS` to bake your compiled Vite/React app directly into the Go binary—no external web server and no bundled 150MB Chromium like Electron!
 
-2. **Controlling the Native Window from React (`frontend/src/hooks/useFullscreen.ts`)**:
-   `@wailsio/runtime` gives your frontend direct access to native window controls such as `Window.Fullscreen()` and `Window.UnFullscreen()`.
+2. Scroll down to `UploadParticipantsFromFile(replace bool)` (`TODO (Checkpoint 2.1)`) and replace the function body with:
+   ```go
+   func (a *App) UploadParticipantsFromFile(replace bool) ([]Participant, error) {
+   	msg := a.messages()
+   	if a.wailsApp == nil {
+   		return nil, errors.New(msg.errRuntimeNotInit)
+   	}
 
-3. **Opening System Browser Links (`frontend/src/components/Footer.tsx`)**:
-   Instead of navigating inside the app's WebView, `Browser.OpenURL(url)` delegates external links to the user's default OS browser.
+   	dialog := a.wailsApp.Dialog.OpenFile().
+   		SetTitle(msg.openFileTitle).
+   		AddFilter(msg.openFileFilter, "*.csv;*.txt")
+   	if a.mainWindow != nil {
+   		dialog.AttachToWindow(a.mainWindow)
+   	}
+
+   	selectedFile, err := dialog.PromptForSingleSelection()
+   	if err != nil {
+   		return nil, fmt.Errorf(msg.errOpenFileDialogFmt, err)
+   	}
+   	// If the user cancelled the dialog, keep the current list unchanged
+   	if selectedFile == "" {
+   		return a.GetParticipants(), nil
+   	}
+
+   	rawBytes, err := os.ReadFile(selectedFile)
+   	if err != nil {
+   		return nil, fmt.Errorf(msg.errReadFileFmt, selectedFile, err)
+   	}
+
+   	return a.ImportParticipants(string(rawBytes), replace)
+   }
+   ```
+
+> **Bonus Look (`helpers.go`):** Check out `defaultStoragePath()` in `helpers.go`! `ImportParticipants` uses Go's `os.UserConfigDir()` to automatically save `participants.json` on disk (`~/Library/Application Support/devfest-raffle-app/participants.json` on macOS, `%AppData%` on Windows, `~/.config` on Linux) so closing the app never loses raffle progress.
 
 ---
 
-## Checkpoint 1: Create the Window & Register a Go Service (00:10 – 00:22)
+### Step 2.2 — Call `UploadParticipantsFromFile` from React (`frontend/src/App.tsx`)
 
-Right now, if you run the app, no window appears yet and our Go `App` struct isn't exposed to React. Let's wire both in **`main.go`**!
+1. Open **`frontend/src/App.tsx`** and add `UploadParticipantsFromFile` to the generated bindings import at the top of the file:
+   ```ts
+   import {
+       ClearParticipants,
+       GetParticipants,
+       GetStoragePath,
+       ImportParticipants,
+       ResetStatuses,
+       UpdateParticipantStatus,
+       UploadParticipantsFromFile,
+   } from '../bindings/devfest-raffle-app/app';
+   ```
 
-### Step 1.1 — Register `raffleService` as a Wails Service
+2. Find `handleNativeFileUpload()` (`TODO (Checkpoint 2.2)`) and replace the `TODO` inside the `try` block with:
+   ```ts
+           const beforeCount = participants.length;
+           const updated = await UploadParticipantsFromFile(replaceOnImport);
+           const normalized = normalizeParticipants(updated);
+           setParticipants(normalized);
 
-Open **`main.go`** and find `TODO (Checkpoint 1.1)` inside `application.New(...)`. Add `application.NewService(raffleService)` to the `Services` slice:
-
-```go
-		Services: []application.Service{
-			application.NewService(raffleService),
-		},
-```
-
-> **Why this matters:** In Wails v3, any struct registered with `application.NewService(...)` automatically exposes its exported Go methods to your React frontend as typed async functions—no REST endpoints or `fetch()` calls required!
-
----
-
-### Step 1.2 — Create the Main Native Desktop Window
-
-Still in **`main.go`**, find `TODO (Checkpoint 1.2)` (around line 58) and replace `var mainWindow *application.WebviewWindow` with `wailsApp.Window.NewWithOptions(...)`:
-
-```go
-	// Explicitly instantiate the main native window (Wails v3 multi-window architecture)
-	mainWindow := wailsApp.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title:     messagesForLocale(initialLocale).windowTitle,
-		Width:     1200,
-		Height:    800,
-		MinWidth:  900,
-		MinHeight: 640,
-		// Matches the DevFest light canvas (#F8F9FA) to prevent any dark flash on startup
-		BackgroundColour:   application.NewRGB(248, 249, 250),
-		URL:                "/",
-		UseApplicationMenu: true,
-	})
-```
+           if (normalized.length !== beforeCount || replaceOnImport) {
+               setFeedback(
+                   replaceOnImport
+                       ? { type: 'success', key: 'nativeReplaced', count: normalized.length }
+                       : { type: 'success', key: 'nativeLoaded', count: normalized.length }
+               );
+           }
+   ```
 
 ---
 
 ## ✅ Test Your Work!
 
-Start the live development server with hot reload:
-
-```bash
-task dev
-# (or: wails3 dev -config ./build/config.yml)
-```
-
-You should see:
-1. The **DevFest 2026 — Raffle** native desktop window open at `1200×800`.
-2. Switching between **Raffle Stage** and **Settings** tabs works.
-3. Clicking **Stage Mode** toggles native OS fullscreen, and the **Language** menu switches between English and Português (Brasil)!
+1. Run `task dev` (if not already running).
+2. Click the **Settings** tab in the top-right header.
+3. Click **"Choose .CSV / .TXT via Native Dialog"** and select **`sample-participants.csv`** from the project root.
+4. Watch all **25 DevFest attendees** load into the Participant Directory table and auto-save to `participants.json`! Try closing and reopening the app—everyone is still there!
 
 ---
 
 ## ⏭️ Next Step
 
-Once your window opens, move on to **Checkpoint 2** (or check it out directly if you want a clean starting point):
+Move on to **Checkpoint 3** to build the cryptographic Name Randomizer and Absent workflow:
 
 ```bash
-git checkout workshop/checkpoint-2
+git checkout workshop/checkpoint-3
 ```

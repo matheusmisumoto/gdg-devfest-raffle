@@ -39,8 +39,7 @@ func main() {
 		Description: "Live stage raffle desktop application for DevFest 2026 • Google Developer Groups (GDG)\n\nCopyright © 2026 Matheus Misumoto",
 		Icon:        appIcon,
 		Services: []application.Service{
-			// TODO (Checkpoint 1.1): Register raffleService as a Wails v3 service
-			// Hint: application.NewService(raffleService),
+			application.NewService(raffleService),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
@@ -56,8 +55,18 @@ func main() {
 	appMenu := buildAppMenu(wailsApp, raffleService, initialLocale)
 	wailsApp.Menu.Set(appMenu)
 
-	// TODO (Checkpoint 1.2): Create the main native desktop window using wailsApp.Window.NewWithOptions(...)
-	var mainWindow *application.WebviewWindow
+	// Explicitly instantiate the main native window (Wails v3 multi-window architecture)
+	mainWindow := wailsApp.Window.NewWithOptions(application.WebviewWindowOptions{
+		Title:     messagesForLocale(initialLocale).windowTitle,
+		Width:     1200,
+		Height:    800,
+		MinWidth:  900,
+		MinHeight: 640,
+		// Matches the DevFest light canvas (#F8F9FA) to prevent any dark flash on startup
+		BackgroundColour:   application.NewRGB(248, 249, 250),
+		URL:                "/",
+		UseApplicationMenu: true,
+	})
 
 	raffleService.setRuntime(wailsApp, mainWindow)
 
