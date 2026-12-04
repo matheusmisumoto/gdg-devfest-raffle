@@ -1,36 +1,36 @@
-# DevFest 2026 Raffle App — Wails v3 Workshop 🎯
+# DevFest 2026 Raffle App — Workshop de Wails v3 🎯
 
 ## Branch: `workshop/checkpoint-3` (00:37 – 00:50)
 
-Checkpoints 1 & 2 are complete: our desktop window runs and we can import `sample-participants.csv` using the native OS file picker!
+Os Checkpoints 1 e 2 estão concluídos: nossa janela desktop está rodando e já conseguimos importar o arquivo `sample-participants.csv` usando o seletor nativo de arquivos do sistema operacional!
 
-### Workshop Roadmap
+### Roteiro do Workshop
 
-| Branch | Time | Topic |
+| Branch | Tempo | Tópico |
 | :--- | :--- | :--- |
-| `workshop/checkpoint-1` | `00:00 – 00:22` | ✅ Intro Tour + Creating the Native Window & Registering a Go Service |
-| `workshop/checkpoint-2` | `00:22 – 00:37` | ✅ Native OS File Dialogs (`Dialog.OpenFile`) & Local Filesystem Access |
-| **`workshop/checkpoint-3`** *(You are here)* | `00:37 – 00:50` | Go ↔ TypeScript Service Bindings (`DrawWinner` & `MarkAsAbsent`) |
-| `workshop/checkpoint-4` | `00:50 – 01:00` | Native Application Menu, Keyboard Shortcuts & Production Build |
-| `main` | Reference | Complete Final Solution |
+| `workshop/checkpoint-1` | `00:00 – 00:22` | ✅ Tour Inicial + Criação da Janela Nativa e Registro de um Serviço Go |
+| `workshop/checkpoint-2` | `00:22 – 00:37` | ✅ Diálogos Nativos de Arquivo (`Dialog.OpenFile`) e Acesso ao Disco Local |
+| **`workshop/checkpoint-3`** *(Você está aqui)* | `00:37 – 00:50` | Bindings de Serviço Go ↔ TypeScript (`DrawWinner` e `MarkAsAbsent`) |
+| `workshop/checkpoint-4` | `00:50 – 01:00` | Menu Nativo da Aplicação, Atalhos de Teclado e Build de Produção |
+| `main` | Referência | Solução Final Completa |
 
 ---
 
-## Checkpoint 3: Go ↔ TypeScript Service Bindings (00:37 – 00:50)
+## Checkpoint 3: Bindings de Serviço Go ↔ TypeScript (00:37 – 00:50)
 
-Take a quick peek inside **`frontend/bindings/devfest-raffle-app/`**:
-- **`models.ts`** was automatically generated from `type Participant struct` in `app.go`.
-- **`app.ts`** was automatically generated from the exported methods on `type App struct` in `app.go`.
+Dê uma olhada rápida na pasta **`frontend/bindings/devfest-raffle-app/`**:
+- **`models.ts`** foi gerado automaticamente a partir da `type Participant struct` em `app.go`.
+- **`app.ts`** foi gerado automaticamente a partir dos métodos exportados da `type App struct` em `app.go`.
 
-Notice there are **no HTTP endpoints, no ports, and no manual JSON serialization**—Go `(T, error)` return values become TypeScript `Promise<T>` functions automatically!
+Repare que **não existem endpoints HTTP, portas nem serialização JSON manual** — retornos `(T, error)` em Go viram funções `Promise<T>` em TypeScript automaticamente!
 
-Let's implement the core raffle logic (`DrawWinner` and `MarkAsAbsent`) in Go and connect them to our **Raffle Stage** buttons in React.
+Vamos implementar a lógica principal do sorteio (`DrawWinner` e `MarkAsAbsent`) em Go e conectá-la aos botões do **Palco do Sorteio** no React.
 
 ---
 
-### Step 3.1 — Implement `DrawWinner()` in Go (`app.go`)
+### Passo 3.1 — Implementar `DrawWinner()` em Go (`app.go`)
 
-1. Open **`app.go`** and add `"crypto/rand"` and `"math/big"` to the `import (...)` block at the top of the file:
+1. Abra **`app.go`** e adicione `"crypto/rand"` e `"math/big"` ao bloco `import (...)` no topo do arquivo:
    ```go
    import (
    	"context"
@@ -47,7 +47,7 @@ Let's implement the core raffle logic (`DrawWinner` and `MarkAsAbsent`) in Go an
    )
    ```
 
-2. Find `DrawWinner()` (`TODO (Checkpoint 3.1)`) and replace it with our unbiased `crypto/rand` selector that picks strictly from eligible `StatusParticipant` entries (excluding previous winners and absent attendees):
+2. Encontre `DrawWinner()` (`TODO (Checkpoint 3.1)`) e substitua pelo sorteador imparcial com `crypto/rand`, que seleciona exclusivamente entre os inscritos elegíveis (`StatusParticipant`), excluindo ganhadores anteriores e ausentes:
    ```go
    func (a *App) DrawWinner() (*Participant, error) {
    	msg := a.messages()
@@ -88,9 +88,9 @@ Let's implement the core raffle logic (`DrawWinner` and `MarkAsAbsent`) in Go an
 
 ---
 
-### Step 3.2 — Implement `MarkAsAbsent()` in Go (`app.go`)
+### Passo 3.2 — Implementar `MarkAsAbsent()` em Go (`app.go`)
 
-Right below `DrawWinner()` in **`app.go`**, find `MarkAsAbsent(id string)` (`TODO (Checkpoint 3.2)`) and replace it with:
+Logo abaixo de `DrawWinner()` em **`app.go`**, encontre `MarkAsAbsent(id string)` (`TODO (Checkpoint 3.2)`) e substitua por:
 
 ```go
 func (a *App) MarkAsAbsent(id string) ([]Participant, error) {
@@ -103,9 +103,9 @@ func (a *App) MarkAsAbsent(id string) ([]Participant, error) {
 
 ---
 
-### Step 3.3 & 3.4 — Connect `DrawWinner` & `MarkAsAbsent` in React (`frontend/src/App.tsx`)
+### Passos 3.3 e 3.4 — Conectar `DrawWinner` e `MarkAsAbsent` no React (`frontend/src/App.tsx`)
 
-1. Open **`frontend/src/App.tsx`** and add `DrawWinner` and `MarkAsAbsent` to the bindings import at the top:
+1. Abra **`frontend/src/App.tsx`** e adicione `DrawWinner` e `MarkAsAbsent` na importação dos bindings no topo:
    ```ts
    import {
        ClearParticipants,
@@ -120,7 +120,7 @@ func (a *App) MarkAsAbsent(id string) ([]Participant, error) {
    } from '../bindings/devfest-raffle-app/app';
    ```
 
-2. In `handleDrawWinner()`, find `TODO (Checkpoint 3.3)` (right after `await runSlotReelAnimation(...)`) and replace the `TODO` block with:
+2. Em `handleDrawWinner()`, encontre `TODO (Checkpoint 3.3)` (logo após `await runSlotReelAnimation(...)`) e substitua o bloco `TODO` por:
    ```ts
             const drawn = await DrawWinner();
             if (!drawn) {
@@ -145,7 +145,7 @@ func (a *App) MarkAsAbsent(id string) ([]Participant, error) {
             setParticipants((prev) => prev.map((p) => (p.id === winner.id ? winner : p)));
    ```
 
-3. Right below in `handleMarkCurrentWinnerAbsent()`, find `TODO (Checkpoint 3.4)` and replace the `TODO` block inside `try` with:
+3. Logo abaixo em `handleMarkCurrentWinnerAbsent()`, encontre `TODO (Checkpoint 3.4)` e substitua o bloco `TODO` dentro do `try` por:
    ```ts
             const absentName = currentWinner.name;
             const updated = await MarkAsAbsent(currentWinner.id);
@@ -159,22 +159,22 @@ func (a *App) MarkAsAbsent(id string) ([]Participant, error) {
 
 ---
 
-## ✅ Test Your Work!
+## ✅ Teste o Seu Código!
 
-1. In the running `task dev` window, go to **Raffle Stage** and click **Draw Winner**!
-   - Watch the slot-reel animation shuffle through eligible attendees and reveal the winner!
-2. Click **Mark Winner as Absent**:
-   - The winner's status turns to `absent` (excluding them from future rounds), and you can immediately click **Draw Replacement Winner**.
-3. You can also run the Go unit tests in another terminal—all 7 tests in `app_test.go` will now pass:
+1. Na janela do `task dev`, vá até o **Palco do Sorteio** e clique em **Sortear Participante / Draw Winner**!
+   - Acompanhe a animação da roleta passar pelos participantes elegíveis e revelar a pessoa sorteada!
+2. Clique em **Marcar como Ausente / Mark Winner as Absent**:
+   - O status muda para `absent` (excluindo a pessoa de rodadas futuras) e você já pode clicar imediatamente para sortear uma nova pessoa substituta.
+3. Você também pode rodar os testes unitários em Go em outro terminal — todos os 7 testes em `app_test.go` passarão:
    ```bash
    go test -v ./...
    ```
 
 ---
 
-## ⏭️ Next Step
+## ⏭️ Próximo Passo
 
-Move on to **Checkpoint 4** to add native OS menu keyboard shortcuts and build the final production app:
+Avance para o **Checkpoint 4** para adicionar atalhos de teclado no menu nativo do sistema operacional e empacotar a aplicação final:
 
 ```bash
 git checkout workshop/checkpoint-4
