@@ -125,12 +125,11 @@ function App() {
             setParticipants(normalized);
 
             if (normalized.length !== beforeCount || replaceOnImport) {
-                setFeedback({
-                    type: 'success',
-                    message: replaceOnImport
-                        ? `Replaced list with ${normalized.length} participants from native file picker.`
-                        : `Loaded participant list (${normalized.length} total participants).`,
-                });
+                setFeedback(
+                    replaceOnImport
+                        ? { type: 'success', key: 'nativeReplaced', count: normalized.length }
+                        : { type: 'success', key: 'nativeLoaded', count: normalized.length }
+                );
             }
         } catch (err) {
             setFeedback({
@@ -153,7 +152,9 @@ function App() {
             setParticipants(normalized);
             setFeedback({
                 type: 'success',
-                message: `Successfully imported "${file.name}" (${normalized.length} total participants).`,
+                key: 'importedFile',
+                fileName: file.name,
+                count: normalized.length,
             });
         } catch (err) {
             setFeedback({
@@ -191,7 +192,12 @@ function App() {
 
             const drawn = await DrawWinner();
             if (!drawn) {
-                throw new Error('No eligible winner returned from draw');
+                setRollingParticipant(null);
+                setFeedback({
+                    type: 'error',
+                    key: 'noEligibleWinner',
+                });
+                return;
             }
 
             const winner: Participant = {
@@ -229,7 +235,8 @@ function App() {
             setParticipants(normalizeParticipants(updated));
             setFeedback({
                 type: 'success',
-                message: `Marked "${absentName}" as absent — excluded from future rounds. Ready to draw a replacement winner!`,
+                key: 'markedAbsent',
+                name: absentName,
             });
         } catch (err) {
             setFeedback({
@@ -265,7 +272,7 @@ function App() {
                 setRoundHistoryIds([]);
                 setFeedback({
                     type: 'success',
-                    message: 'All participant statuses are ready as eligible participants.',
+                    key: 'statusesReset',
                 });
             }
         } catch (err) {
@@ -288,7 +295,7 @@ function App() {
                 setRoundHistoryIds([]);
                 setFeedback({
                     type: 'success',
-                    message: 'Cleared participant list.',
+                    key: 'listCleared',
                 });
             }
         } catch (err) {

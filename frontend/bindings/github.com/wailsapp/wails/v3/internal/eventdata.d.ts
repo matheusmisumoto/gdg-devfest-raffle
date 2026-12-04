@@ -12,6 +12,7 @@ import type * as main$0 from "../../../../../devfest-raffle-app/models.js";
 declare module "@wailsio/runtime" {
     namespace Events {
         interface CustomEvents {
+            "locale:changed": string;
             "menu:draw-winner": void;
             "menu:import-file": void;
             "menu:navigate": string;

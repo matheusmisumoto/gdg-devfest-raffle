@@ -1,4 +1,5 @@
 import devfestMark from '../assets/devfest-mark.svg';
+import { useI18n } from '../i18n';
 import { ActiveView } from '../types';
 
 interface HeaderProps {
@@ -14,6 +15,8 @@ export function Header({
     isFullscreen,
     onToggleFullscreen,
 }: HeaderProps) {
+    const { t } = useI18n();
+
     return (
         <>
             {/* Official 4-Color Google Brand Top Stripe */}
@@ -37,20 +40,20 @@ export function Header({
                         <div className="brand-title-row">
                             <h1 className="brand-name">DevFest</h1>
                         </div>
-                        <p className="brand-subtitle">Google Developer Groups • Live Event Raffle</p>
+                        <p className="brand-subtitle">{t.header.brandSubtitle}</p>
                     </div>
                 </div>
 
                 <div className="header-controls">
                     {/* View Navigation Switcher */}
-                    <nav className="nav-tabs" aria-label="Main navigation">
+                    <nav className="nav-tabs" aria-label={t.header.navAriaLabel}>
                         <button
                             type="button"
                             className={`nav-tab ${activeView === 'stage' ? 'active' : ''}`}
                             onClick={() => onSelectView('stage')}
                         >
                             <span>🎯</span>
-                            <span>Raffle Stage</span>
+                            <span>{t.header.navStage}</span>
                         </button>
                         <button
                             type="button"
@@ -58,7 +61,7 @@ export function Header({
                             onClick={() => onSelectView('settings')}
                         >
                             <span>⚙️</span>
-                            <span>Settings</span>
+                            <span>{t.header.navSettings}</span>
                         </button>
                     </nav>
 
@@ -67,10 +70,10 @@ export function Header({
                         type="button"
                         className={`fullscreen-btn ${isFullscreen ? 'active' : ''}`}
                         onClick={onToggleFullscreen}
-                        title="Toggle Stage Fullscreen Mode (Wails Window Runtime)"
+                        title={t.header.fullscreenTitle}
                     >
                         <span>{isFullscreen ? '🗗' : '⛶'}</span>
-                        <span>{isFullscreen ? 'Exit Stage' : 'Stage Mode'}</span>
+                        <span>{isFullscreen ? t.header.exitStage : t.header.stageMode}</span>
                     </button>
                 </div>
             </header>

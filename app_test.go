@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -222,5 +223,77 @@ func TestMarkAsAbsent_TransitionsWinnerAndExcludesFromFutureDraws(t *testing.T) 
 	// Pool should now be empty (1 absent + 1 winner)
 	if _, err := app.DrawWinner(); err == nil {
 		t.Fatalf("expected no eligible participants left, got nil error")
+	}
+}
+
+func TestLocale_InitNormalizationAndPersistence(t *testing.T) {
+	dir := t.TempDir()
+	storageFile := filepath.Join(dir, "participants.json")
+	settingsFile := filepath.Join(dir, "settings.json")
+
+	app1 := NewAppWithStorage(storageFile)
+
+	// Before settings.json exists, InitLocale adopts a valid browser/OS hint
+	if got := app1.InitLocale("pt-BR"); got != "pt-BR" {
+		t.Fatalf("expected InitLocale to adopt pt-BR when unconfigured, got %q", got)
+	}
+
+	// Explicit SetLocale normalizes variants and persists settings.json
+	saved, err := app1.SetLocale("pt_BR.UTF-8")
+	if err != nil {
+		t.Fatalf("expected no error saving locale, got: %v", err)
+	}
+	if saved != "pt-BR" {
+		t.Fatalf("expected normalized locale %q, got %q", "pt-BR", saved)
+	}
+	if _, err := os.Stat(settingsFile); err != nil {
+		t.Fatalf("expected settings.json to exist at %s, got err: %v", settingsFile, err)
+	}
+
+	// Restarting the app restores saved locale and does not let browser hint override it
+	app2 := NewAppWithStorage(storageFile)
+	if got := app2.GetLocale(); got != "pt-BR" {
+		t.Fatalf("expected restored locale %q after restart, got %q", "pt-BR", got)
+	}
+	if got := app2.InitLocale("en-US"); got != "pt-BR" {
+		t.Fatalf("expected explicit saved locale %q to take precedence over browser hint, got %q", "pt-BR", got)
+	}
+
+	// Unsupported locales safely fall back to English
+	fallback, err := app2.SetLocale("fr-FR")
+	if err != nil {
+		t.Fatalf("unexpected error setting fallback locale: %v", err)
+	}
+	if fallback != "en" {
+		t.Fatalf("expected unsupported locale to fall back to %q, got %q", "en", fallback)
+	}
+}
+
+func TestLocale_PTBRErrorsAndCSVHeaders(t *testing.T) {
+	storageFile := filepath.Join(t.TempDir(), "participants.json")
+	app := NewAppWithStorage(storageFile)
+
+	if _, err := app.SetLocale("pt-BR"); err != nil {
+		t.Fatalf("unexpected error setting pt-BR locale: %v", err)
+	}
+
+	if _, err := app.ImportParticipants("   ", true); err == nil || !strings.Contains(err.Error(), "vazio") {
+		t.Fatalf("expected localized PT-BR empty content error, got: %v", err)
+	}
+
+	if _, err := app.DrawWinner(); err == nil || !strings.Contains(err.Error(), "elegíveis") {
+		t.Fatalf("expected localized PT-BR empty pool error, got: %v", err)
+	}
+
+	// Verify PT-BR CSV headers ("Nome Completo", "Participante", "Inscrito") are skipped
+	for _, header := range []string{"Nome Completo", "Participante", "Inscrito"} {
+		csvData := header + "\nMaria Silva\nJoão Souza\n"
+		list, err := app.ImportParticipants(csvData, true)
+		if err != nil {
+			t.Fatalf("unexpected error importing CSV with header %q: %v", header, err)
+		}
+		if len(list) != 2 {
+			t.Fatalf("expected 2 participants with header %q skipped, got %d", header, len(list))
+		}
 	}
 }

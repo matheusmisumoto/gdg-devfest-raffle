@@ -10,10 +10,15 @@ export interface Participant {
 export type ActiveView = 'stage' | 'settings';
 export type StatusFilter = 'all' | ParticipantStatus;
 
-export interface FeedbackNotice {
-    type: 'success' | 'error';
-    message: string;
-}
+export type FeedbackNotice =
+    | { type: 'success' | 'error'; message: string }
+    | { type: 'success'; key: 'nativeReplaced'; count: number }
+    | { type: 'success'; key: 'nativeLoaded'; count: number }
+    | { type: 'success'; key: 'importedFile'; fileName: string; count: number }
+    | { type: 'error'; key: 'noEligibleWinner' }
+    | { type: 'success'; key: 'markedAbsent'; name: string }
+    | { type: 'success'; key: 'statusesReset' }
+    | { type: 'success'; key: 'listCleared' };
 
 export interface ParticipantCounts {
     eligible: number;

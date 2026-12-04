@@ -1,4 +1,5 @@
 import { ChangeEvent, DragEvent, useMemo, useRef, useState } from 'react';
+import { formatFeedbackNotice, getStatusBadgeLabel, useI18n } from '../i18n';
 import {
     FeedbackNotice,
     Participant,
@@ -38,6 +39,7 @@ export function Settings({
     onResetAllStatuses,
     onClearAllParticipants,
 }: SettingsProps) {
+    const { locale, setLocale, t } = useI18n();
     const [isDraggingFile, setIsDraggingFile] = useState<boolean>(false);
     const [searchQuery, setSearchQuery] = useState<string>('');
     const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
@@ -97,7 +99,7 @@ export function Settings({
     }
 
     return (
-        <section className="devfest-card" aria-label="Settings and Participants">
+        <section className="devfest-card" aria-label={t.settings.sectionAriaLabel}>
             <div className="card-window-bar">
                 <div className="window-dots" aria-hidden="true">
                     <span className="window-dot blue" />
@@ -105,51 +107,89 @@ export function Settings({
                     <span className="window-dot yellow" />
                     <span className="window-dot green" />
                 </div>
-                <span>settings_participants.go — Participant Management</span>
+                <span>{t.settings.windowBar}</span>
             </div>
 
             <div className="card-body">
-                <h2 className="stage-headline">Participants &amp; Settings</h2>
+                <h2 className="stage-headline">{t.settings.headline}</h2>
 
                 <div className="settings-layout">
                     {feedback && (
                         <div className={`feedback-banner ${feedback.type}`} role="status">
                             <span>
                                 {feedback.type === 'success' ? '✅ ' : '⚠️ '}
-                                {feedback.message}
+                                {formatFeedbackNotice(feedback, t)}
                             </span>
                             <button
                                 type="button"
                                 className="banner-dismiss"
                                 onClick={onDismissFeedback}
                             >
-                                Dismiss
+                                {t.common.dismiss}
                             </button>
                         </div>
                     )}
+
+                    {/* Application Language Preference Panel */}
+                    <div className="language-panel">
+                        <div className="language-panel-info">
+                            <h3 className="upload-title">
+                                <span>🌐</span>
+                                <span>{t.settings.languageTitle}</span>
+                            </h3>
+                            <p className="language-subtitle">{t.settings.languageSubtitle}</p>
+                        </div>
+
+                        <div
+                            className="import-mode-toggle"
+                            role="group"
+                            aria-label={t.settings.languageGroupAriaLabel}
+                        >
+                            <button
+                                type="button"
+                                className={`mode-btn ${locale === 'en' ? 'active' : ''}`}
+                                aria-pressed={locale === 'en'}
+                                onClick={() => setLocale('en')}
+                            >
+                                {t.settings.languageOptionEN}
+                            </button>
+                            <button
+                                type="button"
+                                className={`mode-btn ${locale === 'pt-BR' ? 'active' : ''}`}
+                                aria-pressed={locale === 'pt-BR'}
+                                onClick={() => setLocale('pt-BR')}
+                            >
+                                {t.settings.languageOptionPTBR}
+                            </button>
+                        </div>
+                    </div>
 
                     {/* US-2.1: Upload Participants Panel */}
                     <div className="upload-panel">
                         <div className="upload-header-row">
                             <h3 className="upload-title">
                                 <span>📥</span>
-                                <span>Upload Participant List (.csv or .txt)</span>
+                                <span>{t.settings.uploadTitle}</span>
                             </h3>
 
-                            <div className="import-mode-toggle" role="group" aria-label="Import mode">
+                            <div
+                                className="import-mode-toggle"
+                                role="group"
+                                aria-label={t.settings.importModeAriaLabel}
+                            >
                                 <button
                                     type="button"
                                     className={`mode-btn ${!replaceOnImport ? 'active' : ''}`}
                                     onClick={() => onChangeReplaceOnImport(false)}
                                 >
-                                    + Append to List
+                                    {t.settings.appendMode}
                                 </button>
                                 <button
                                     type="button"
                                     className={`mode-btn ${replaceOnImport ? 'active' : ''}`}
                                     onClick={() => onChangeReplaceOnImport(true)}
                                 >
-                                    ↻ Replace List
+                                    {t.settings.replaceMode}
                                 </button>
                             </div>
                         </div>
@@ -158,12 +198,9 @@ export function Settings({
                             {/* Option 1: Wails Native OS File Dialog */}
                             <div className="native-picker-box">
                                 <div>
-                                    <span className="box-badge">Wails Dialog.OpenFile</span>
-                                    <h4 className="box-heading">Native OS File Picker</h4>
-                                    <p className="box-text">
-                                        Opens the native macOS/Windows/Linux file dialog directly from Go and reads
-                                        your attendee file from disk.
-                                    </p>
+                                    <span className="box-badge">{t.settings.nativePickerBadge}</span>
+                                    <h4 className="box-heading">{t.settings.nativePickerHeading}</h4>
+                                    <p className="box-text">{t.settings.nativePickerText}</p>
                                 </div>
                                 <button
                                     type="button"
@@ -174,8 +211,8 @@ export function Settings({
                                     <span>🗂️</span>
                                     <span>
                                         {isUploading
-                                            ? 'Importing...'
-                                            : 'Choose .CSV / .TXT via Native Dialog'}
+                                            ? t.settings.nativePickerImporting
+                                            : t.settings.nativePickerBtn}
                                     </span>
                                 </button>
                             </div>
@@ -196,11 +233,12 @@ export function Settings({
                                     }
                                 }}
                             >
-                                <span className="box-badge green">Drag &amp; Drop / Browse</span>
-                                <h4 className="box-heading">Drop .CSV or .TXT File Here</h4>
+                                <span className="box-badge green">{t.settings.dropzoneBadge}</span>
+                                <h4 className="box-heading">{t.settings.dropzoneHeading}</h4>
                                 <p className="box-text">
-                                    Or click to browse from your computer. New entries default to{' '}
-                                    <strong>participant</strong> status.
+                                    {t.settings.dropzoneTextPrefix}
+                                    <strong>{t.status.participantBadge}</strong>
+                                    {t.settings.dropzoneTextSuffix}
                                 </p>
                                 <input
                                     ref={fileInputRef}
@@ -214,17 +252,23 @@ export function Settings({
 
                         <div className="format-hint">
                             <span>
-                                <strong>Supported formats:</strong> One participant name per line (
-                                <code>.txt</code> or <code>.csv</code>).
+                                <strong>{t.settings.supportedFormatsLabel}</strong>{' '}
+                                {t.settings.supportedFormatsPrefix}
+                                <code>.txt</code>
+                                {t.settings.supportedFormatsOr}
+                                <code>.csv</code>
+                                {t.settings.supportedFormatsSuffix}
                             </span>
                             <span>
-                                Currently loaded: <strong>{participants.length}</strong> participants
+                                {t.settings.currentlyLoadedPrefix}
+                                <strong>{participants.length}</strong>{' '}
+                                {t.settings.currentlyLoadedUnit(participants.length)}
                             </span>
                         </div>
 
                         {storagePath && (
-                            <div className="persistence-bar" title="Automatic local JSON persistence via Go os.UserConfigDir()">
-                                <span>💾 Auto-saved locally to disk:</span>
+                            <div className="persistence-bar" title={t.settings.persistenceTitle}>
+                                <span>{t.settings.persistenceLabel}</span>
                                 <code className="persistence-path">{storagePath}</code>
                             </div>
                         )}
@@ -235,11 +279,14 @@ export function Settings({
                         <div className="directory-header-row">
                             <h3 className="directory-title">
                                 <span>👥</span>
-                                <span>Participant Directory</span>
+                                <span>{t.settings.directoryTitle}</span>
                             </h3>
                             <div className="directory-header-actions">
                                 <span className="code-pill blue">
-                                    Showing {filteredParticipants.length} of {participants.length}
+                                    {t.settings.showingCount(
+                                        filteredParticipants.length,
+                                        participants.length
+                                    )}
                                 </span>
                                 <button
                                     type="button"
@@ -249,20 +296,20 @@ export function Settings({
                                         participants.length === 0 ||
                                         (counts.winners === 0 && counts.absent === 0)
                                     }
-                                    title="Reset all winners & absent participants back to eligible (Wails Dialog.Question)"
+                                    title={t.settings.resetAllTitle}
                                 >
                                     <span>↺</span>
-                                    <span>Reset All Statuses</span>
+                                    <span>{t.settings.resetAllBtn}</span>
                                 </button>
                                 <button
                                     type="button"
                                     className="bulk-action-btn clear"
                                     onClick={onClearAllParticipants}
                                     disabled={participants.length === 0}
-                                    title="Remove all participants from the list (Wails Dialog.Question)"
+                                    title={t.settings.clearListTitle}
                                 >
                                     <span>🗑️</span>
-                                    <span>Clear List</span>
+                                    <span>{t.settings.clearListBtn}</span>
                                 </button>
                             </div>
                         </div>
@@ -273,54 +320,66 @@ export function Settings({
                                 <input
                                     type="text"
                                     className="search-input"
-                                    placeholder="Search participants by name..."
+                                    placeholder={t.settings.searchPlaceholder}
                                     value={searchQuery}
                                     onChange={(e) => setSearchQuery(e.target.value)}
-                                    aria-label="Search participants"
+                                    aria-label={t.settings.searchAriaLabel}
                                 />
                                 {searchQuery && (
                                     <button
                                         type="button"
                                         className="search-clear-btn"
                                         onClick={() => setSearchQuery('')}
-                                        title="Clear search"
+                                        title={t.settings.clearSearchTitle}
                                     >
                                         ✕
                                     </button>
                                 )}
                             </div>
 
-                            <div className="filter-pills" role="group" aria-label="Filter by participant status">
+                            <div
+                                className="filter-pills"
+                                role="group"
+                                aria-label={t.settings.filterGroupAriaLabel}
+                            >
                                 <button
                                     type="button"
-                                    className={`filter-pill-btn all ${statusFilter === 'all' ? 'active' : ''}`}
+                                    className={`filter-pill-btn all ${
+                                        statusFilter === 'all' ? 'active' : ''
+                                    }`}
                                     onClick={() => setStatusFilter('all')}
                                 >
-                                    <span>All</span>
+                                    <span>{t.status.all}</span>
                                     <span className="filter-count">{participants.length}</span>
                                 </button>
                                 <button
                                     type="button"
-                                    className={`filter-pill-btn participant ${statusFilter === 'participant' ? 'active' : ''}`}
+                                    className={`filter-pill-btn participant ${
+                                        statusFilter === 'participant' ? 'active' : ''
+                                    }`}
                                     onClick={() => setStatusFilter('participant')}
                                 >
-                                    <span>Participant</span>
+                                    <span>{t.status.participant}</span>
                                     <span className="filter-count">{counts.eligible}</span>
                                 </button>
                                 <button
                                     type="button"
-                                    className={`filter-pill-btn winner ${statusFilter === 'winner' ? 'active' : ''}`}
+                                    className={`filter-pill-btn winner ${
+                                        statusFilter === 'winner' ? 'active' : ''
+                                    }`}
                                     onClick={() => setStatusFilter('winner')}
                                 >
-                                    <span>Winner</span>
+                                    <span>{t.status.winner}</span>
                                     <span className="filter-count">{counts.winners}</span>
                                 </button>
                                 <button
                                     type="button"
-                                    className={`filter-pill-btn absent ${statusFilter === 'absent' ? 'active' : ''}`}
+                                    className={`filter-pill-btn absent ${
+                                        statusFilter === 'absent' ? 'active' : ''
+                                    }`}
                                     onClick={() => setStatusFilter('absent')}
                                 >
-                                    <span>Absent</span>
+                                    <span>{t.status.absent}</span>
                                     <span className="filter-count">{counts.absent}</span>
                                 </button>
                             </div>
@@ -329,18 +388,25 @@ export function Settings({
                         {/* Participants Table or Empty State */}
                         {participants.length === 0 ? (
                             <div className="directory-empty">
-                                <h4 className="directory-empty-title">No Participants Loaded Yet</h4>
+                                <h4 className="directory-empty-title">
+                                    {t.settings.emptyDirectoryTitle}
+                                </h4>
                                 <p className="directory-empty-text">
-                                    Upload a <code>.csv</code> or <code>.txt</code> attendee list above (such as{' '}
-                                    <code>sample-participants.csv</code>) to view everyone here.
+                                    {t.settings.emptyDirectoryPrefix}
+                                    <code>.csv</code>
+                                    {t.settings.emptyDirectoryOr}
+                                    <code>.txt</code>
+                                    {t.settings.emptyDirectoryMiddle}
+                                    <code>sample-participants.csv</code>
+                                    {t.settings.emptyDirectorySuffix}
                                 </p>
                             </div>
                         ) : filteredParticipants.length === 0 ? (
                             <div className="directory-empty">
-                                <h4 className="directory-empty-title">No Matching Participants</h4>
-                                <p className="directory-empty-text">
-                                    No participants match your current search or status filter.
-                                </p>
+                                <h4 className="directory-empty-title">
+                                    {t.settings.noMatchesTitle}
+                                </h4>
+                                <p className="directory-empty-text">{t.settings.noMatchesText}</p>
                                 <button
                                     type="button"
                                     className="devfest-btn secondary"
@@ -349,18 +415,21 @@ export function Settings({
                                         setStatusFilter('all');
                                     }}
                                 >
-                                    Reset Filters
+                                    {t.settings.resetFiltersBtn}
                                 </button>
                             </div>
                         ) : (
                             <div className="table-container">
-                                <table className="participants-table" aria-label="Participants list">
+                                <table
+                                    className="participants-table"
+                                    aria-label={t.settings.tableAriaLabel}
+                                >
                                     <thead>
                                         <tr>
                                             <th className="col-index">#</th>
-                                            <th>Participant Name</th>
-                                            <th>Status</th>
-                                            <th>Change Status</th>
+                                            <th>{t.settings.colParticipantName}</th>
+                                            <th>{t.settings.colStatus}</th>
+                                            <th>{t.settings.colChangeStatus}</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -371,14 +440,18 @@ export function Settings({
                                                 <td>
                                                     <span className={`status-badge ${p.status}`}>
                                                         <span className="status-badge-dot" />
-                                                        <span>{p.status}</span>
+                                                        <span>
+                                                            {getStatusBadgeLabel(p.status, t)}
+                                                        </span>
                                                     </span>
                                                 </td>
                                                 <td>
                                                     <select
                                                         className="status-select"
                                                         value={p.status}
-                                                        aria-label={`Change status for ${p.name}`}
+                                                        aria-label={t.settings.changeStatusAriaLabel(
+                                                            p.name
+                                                        )}
                                                         onChange={(e) =>
                                                             onStatusChange(
                                                                 p.id,
@@ -386,9 +459,15 @@ export function Settings({
                                                             )
                                                         }
                                                     >
-                                                        <option value="participant">participant</option>
-                                                        <option value="winner">winner</option>
-                                                        <option value="absent">absent</option>
+                                                        <option value="participant">
+                                                            {t.status.participantBadge}
+                                                        </option>
+                                                        <option value="winner">
+                                                            {t.status.winnerBadge}
+                                                        </option>
+                                                        <option value="absent">
+                                                            {t.status.absentBadge}
+                                                        </option>
                                                     </select>
                                                 </td>
                                             </tr>

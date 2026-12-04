@@ -523,6 +523,34 @@
     gap: 1.5rem;
 }
 
+.language-panel {
+    width: 100%;
+    background: var(--bg-canvas);
+    border: var(--border-ink);
+    border-radius: 16px;
+    padding: 1.25rem 1.5rem;
+    box-shadow: var(--shadow-sm);
+    text-align: left;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+.language-panel-info {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.language-subtitle {
+    font-size: 0.88rem;
+    color: var(--ink-secondary);
+    margin: 0;
+    line-height: 1.4;
+}
+
 .upload-panel {
     width: 100%;
     background: var(--bg-canvas);

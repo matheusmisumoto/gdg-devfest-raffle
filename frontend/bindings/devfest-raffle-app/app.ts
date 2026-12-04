@@ -32,6 +32,13 @@ export function DrawWinner(): $CancellablePromise<$models.Participant | null> {
 }
 
 /**
+ * GetLocale returns the currently active UI/native locale ("en" or "pt-BR").
+ */
+export function GetLocale(): $CancellablePromise<string> {
+    return $Call.ByID(1382829361);
+}
+
+/**
  * GetParticipants returns a snapshot of all currently loaded participants.
  */
 export function GetParticipants(): $CancellablePromise<$models.Participant[] | null> {
@@ -53,6 +60,15 @@ export function ImportParticipants(content: string, replace: boolean): $Cancella
 }
 
 /**
+ * InitLocale resolves the initial application locale on startup. If the user has not
+ * explicitly saved a locale in settings.json yet, preferredLocale (e.g. WebView navigator.language)
+ * is adopted and synchronized with the native window title and menu bar.
+ */
+export function InitLocale(preferredLocale: string): $CancellablePromise<string> {
+    return $Call.ByID(2591737229, preferredLocale);
+}
+
+/**
  * MarkAsAbsent marks a participant (such as the current round's winner) as "absent"
  * so they cannot participate in future raffle rounds.
  */
@@ -65,6 +81,14 @@ export function MarkAsAbsent(id: string): $CancellablePromise<$models.Participan
  */
 export function ResetStatuses(): $CancellablePromise<$models.Participant[] | null> {
     return $Call.ByID(3488996794);
+}
+
+/**
+ * SetLocale updates the active locale ("en" or "pt-BR"), persists it to settings.json,
+ * refreshes native OS menus and window title, and broadcasts "locale:changed".
+ */
+export function SetLocale(locale: string): $CancellablePromise<string> {
+    return $Call.ByID(2991417501, locale);
 }
 
 /**

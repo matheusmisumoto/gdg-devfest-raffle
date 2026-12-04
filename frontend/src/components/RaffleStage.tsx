@@ -1,3 +1,4 @@
+import { formatFeedbackNotice, getStatusBadgeLabel, useI18n } from '../i18n';
 import { FeedbackNotice, Participant, ParticipantCounts } from '../types';
 
 interface RaffleStageProps {
@@ -27,8 +28,10 @@ export function RaffleStage({
     onMarkWinnerAbsent,
     onOpenSettings,
 }: RaffleStageProps) {
+    const { t } = useI18n();
+
     return (
-        <section className="devfest-card" aria-label="Raffle Stage">
+        <section className="devfest-card" aria-label={t.stage.sectionAriaLabel}>
             <div className="card-window-bar">
                 <div className="window-dots" aria-hidden="true">
                     <span className="window-dot blue" />
@@ -36,27 +39,27 @@ export function RaffleStage({
                     <span className="window-dot yellow" />
                     <span className="window-dot green" />
                 </div>
-                <span>raffle_stage.go — DevFest 2026 Edition</span>
+                <span>{t.stage.windowBar}</span>
             </div>
 
             <div className="card-body">
                 <span className="stage-tag">
                     &lt;RaffleStage eligible={counts.eligible} winners={counts.winners} /&gt;
                 </span>
-                <h2 className="stage-headline">DevFest Raffle Stage</h2>
+                <h2 className="stage-headline">{t.stage.headline}</h2>
 
                 {feedback && (
                     <div className={`feedback-banner ${feedback.type}`} role="status">
                         <span>
                             {feedback.type === 'success' ? '✅ ' : '⚠️ '}
-                            {feedback.message}
+                            {formatFeedbackNotice(feedback, t)}
                         </span>
                         <button
                             type="button"
                             className="banner-dismiss"
                             onClick={onDismissFeedback}
                         >
-                            Dismiss
+                            {t.common.dismiss}
                         </button>
                     </div>
                 )}
@@ -64,41 +67,39 @@ export function RaffleStage({
                 {/* Name Randomizer & Absent Stage Display */}
                 {isDrawing && rollingParticipant ? (
                     <div className="raffle-stage-box rolling" aria-live="polite">
-                        <span className="reel-status-pill">🎲 Randomizing...</span>
+                        <span className="reel-status-pill">{t.stage.pillRandomizing}</span>
                         <div className="reel-name">{rollingParticipant.name}</div>
                     </div>
                 ) : currentWinner && currentWinner.status === 'winner' ? (
                     <div className="raffle-stage-box winner-revealed" aria-live="polite">
-                        <span className="reel-status-pill winner">🎉 Round Winner!</span>
+                        <span className="reel-status-pill winner">{t.stage.pillWinner}</span>
                         <div className="reel-name">{currentWinner.name}</div>
                     </div>
                 ) : currentWinner && currentWinner.status === 'absent' ? (
                     <div className="raffle-stage-box absent-revealed" aria-live="polite">
-                        <span className="reel-status-pill absent">🚫 Marked Absent</span>
+                        <span className="reel-status-pill absent">{t.stage.pillAbsent}</span>
                         <div className="reel-name absent">{currentWinner.name}</div>
                         <p className="stage-description">
                             {counts.eligible > 0
-                                ? `${currentWinner.name} is not present and has been excluded from future rounds. Draw a replacement winner below!`
-                                : `${currentWinner.name} was marked absent. No eligible participants remain in the pool.`}
+                                ? t.stage.absentWithPool(currentWinner.name)
+                                : t.stage.absentPoolEmpty(currentWinner.name)}
                         </p>
                     </div>
                 ) : (
                     <div className="raffle-stage-box">
                         <span className="reel-status-pill">
                             {totalParticipants === 0
-                                ? 'Awaiting Participant List'
+                                ? t.stage.pillAwaitingList
                                 : counts.eligible === 0
-                                ? 'All Rounds Completed'
-                                : 'Ready to Draw'}
+                                ? t.stage.pillAllCompleted
+                                : t.stage.pillReady}
                         </span>
                         <p className="stage-description">
                             {totalParticipants === 0
-                                ? 'No participants loaded yet. Open Settings to upload your attendee list and start the raffle!'
+                                ? t.stage.emptyListDesc
                                 : counts.eligible === 0
-                                ? 'No eligible participants left in the pool. You can reset statuses in Settings to run another raffle.'
-                                : `${counts.eligible} eligible ${
-                                      counts.eligible === 1 ? 'participant is' : 'participants are'
-                                  } in the pool for the next draw.`}
+                                ? t.stage.allCompletedDesc
+                                : t.stage.eligiblePoolDesc(counts.eligible)}
                         </p>
                     </div>
                 )}
@@ -112,7 +113,7 @@ export function RaffleStage({
                             onClick={onOpenSettings}
                         >
                             <span>📂</span>
-                            <span>Go to Settings to Upload Participants</span>
+                            <span>{t.stage.ctaGoToSettingsUpload}</span>
                         </button>
                     ) : (
                         <>
@@ -125,12 +126,12 @@ export function RaffleStage({
                                 <span>🎰</span>
                                 <span>
                                     {isDrawing
-                                        ? 'Drawing Winner...'
+                                        ? t.stage.ctaDrawing
                                         : currentWinner?.status === 'absent'
-                                        ? 'Draw Replacement Winner'
+                                        ? t.stage.ctaDrawReplacement
                                         : currentWinner?.status === 'winner'
-                                        ? 'Draw Next Round Winner'
-                                        : 'Draw Winner'}
+                                        ? t.stage.ctaDrawNext
+                                        : t.stage.ctaDraw}
                                 </span>
                             </button>
 
@@ -139,10 +140,10 @@ export function RaffleStage({
                                     type="button"
                                     className="devfest-btn absent-cta"
                                     onClick={onMarkWinnerAbsent}
-                                    title="Mark this round's winner as absent so they cannot participate in future rounds"
+                                    title={t.stage.ctaMarkAbsentTitle}
                                 >
                                     <span>🚫</span>
-                                    <span>Mark Winner as Absent</span>
+                                    <span>{t.stage.ctaMarkAbsent}</span>
                                 </button>
                             )}
                         </>
@@ -155,23 +156,25 @@ export function RaffleStage({
                             onClick={onOpenSettings}
                         >
                             <span>⚙️</span>
-                            <span>Manage / Reset in Settings</span>
+                            <span>{t.stage.ctaManageInSettings}</span>
                         </button>
                     )}
                 </div>
 
                 {/* Session Winners Strip */}
                 {drawnHistory.length > 0 && (
-                    <div className="session-history" aria-label="Previous round results">
+                    <div className="session-history" aria-label={t.stage.historyAriaLabel}>
                         <span className="session-history-label">
-                            Round History ({drawnHistory.length})
+                            {t.stage.historyLabel(drawnHistory.length)}
                         </span>
                         <div className="session-history-chips">
                             {drawnHistory.map((item) => (
                                 <span
                                     key={item.id}
                                     className={`history-chip ${item.status}`}
-                                    title={`Status: ${item.status}`}
+                                    title={t.stage.historyChipTitle(
+                                        getStatusBadgeLabel(item.status, t)
+                                    )}
                                 >
                                     <span>{item.status === 'winner' ? '🏆' : '🚫'}</span>
                                     <span>{item.name}</span>

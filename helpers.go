@@ -60,7 +60,7 @@ func (a *App) confirmAction(title, message, confirmLabel string) (bool, error) {
 		resolve(true)
 	})
 
-	cancelBtn := dialog.AddButton("Cancel")
+	cancelBtn := dialog.AddButton(a.messages().dialogCancel)
 	cancelBtn.OnClick(func() {
 		resolve(false)
 	})
@@ -159,10 +159,10 @@ func mergeParticipants(existing, incoming []Participant) []Participant {
 }
 
 // parseParticipantsContent parses CSV or plain TXT content using one participant name per row.
-func parseParticipantsContent(content string) ([]Participant, error) {
+func parseParticipantsContent(content string, msg backendMessages) ([]Participant, error) {
 	trimmed := strings.TrimSpace(strings.TrimPrefix(content, "\ufeff"))
 	if trimmed == "" {
-		return nil, errors.New("uploaded content is empty")
+		return nil, errors.New(msg.errEmptyContent)
 	}
 
 	normalized := strings.ReplaceAll(trimmed, "\r\n", "\n")
@@ -184,7 +184,7 @@ func parseParticipantsContent(content string) ([]Participant, error) {
 			break
 		}
 		if err != nil {
-			return nil, fmt.Errorf("invalid CSV/TXT format on line %d: %w", rowIndex+1, err)
+			return nil, fmt.Errorf(msg.errInvalidCSVLineFmt, rowIndex+1, err)
 		}
 		rowIndex++
 
@@ -222,13 +222,19 @@ func parseParticipantsContent(content string) ([]Participant, error) {
 func isHeaderRow(firstCol string) bool {
 	f := strings.ToLower(strings.TrimSpace(firstCol))
 	headerFirstCols := map[string]bool{
-		"name":             true,
-		"full name":        true,
-		"fullname":         true,
-		"participant":      true,
-		"participant name": true,
-		"attendee":         true,
-		"nome":             true,
+		"name":                 true,
+		"full name":            true,
+		"fullname":             true,
+		"participant":          true,
+		"participant name":     true,
+		"attendee":             true,
+		"nome":                 true,
+		"nome completo":        true,
+		"nomecompleto":         true,
+		"participante":         true,
+		"nome do participante": true,
+		"pessoa participante":  true,
+		"inscrito":             true,
 	}
 	return headerFirstCols[f]
 }

@@ -9,6 +9,11 @@ import type {} from "../github.com/wailsapp/wails/v3/internal/eventdata.js";
 import "../github.com/wailsapp/wails/v3/internal/eventcreate.js";
 
 /**
+ * Name of the custom event "locale:changed".
+ */
+export const LocaleChanged = "locale:changed";
+
+/**
  * Name of the custom event "menu:draw-winner".
  */
 export const MenuDrawWinner = "menu:draw-winner";

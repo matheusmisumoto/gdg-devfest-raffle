@@ -1,4 +1,5 @@
 import { Browser } from '@wailsio/runtime';
+import { useI18n } from '../i18n';
 
 // Wails Talk Concept: Opening External Links in the OS Default Browser
 function openExternalLink(url: string) {
@@ -8,20 +9,22 @@ function openExternalLink(url: string) {
 }
 
 export function Footer() {
+    const { t } = useI18n();
+
     return (
         <footer className="devfest-footer">
-            <div className="shortcut-hints" aria-label="Native menu keyboard shortcuts">
+            <div className="shortcut-hints" aria-label={t.footer.shortcutsAriaLabel}>
                 <span className="shortcut-chip">
-                    <kbd>⌘/Ctrl+D</kbd> Draw
+                    <kbd>⌘/Ctrl+D</kbd> {t.footer.shortcutDraw}
                 </span>
                 <span className="shortcut-chip">
-                    <kbd>⌘/Ctrl+O</kbd> Import
+                    <kbd>⌘/Ctrl+O</kbd> {t.footer.shortcutImport}
                 </span>
                 <span className="shortcut-chip">
-                    <kbd>⌘/Ctrl+,</kbd> Settings
+                    <kbd>⌘/Ctrl+,</kbd> {t.footer.shortcutSettings}
                 </span>
                 <span className="shortcut-chip">
-                    <kbd>⌘/Ctrl+R</kbd> Reset
+                    <kbd>⌘/Ctrl+R</kbd> {t.footer.shortcutReset}
                 </span>
             </div>
 
@@ -29,8 +32,10 @@ export function Footer() {
                 <button
                     type="button"
                     className="footer-link-btn"
-                    onClick={() => openExternalLink('https://developers.google.com/community/devfest')}
-                    title="Opens in system default browser via Wails Browser.OpenURL"
+                    onClick={() =>
+                        openExternalLink('https://developers.google.com/community/devfest')
+                    }
+                    title={t.footer.externalLinkTitle}
                 >
                     <span>🌐</span>
                     <span>GDG DevFest</span>
@@ -40,10 +45,10 @@ export function Footer() {
                     type="button"
                     className="footer-link-btn"
                     onClick={() => openExternalLink('https://v3.wails.io')}
-                    title="Opens in system default browser via Wails Browser.OpenURL"
+                    title={t.footer.externalLinkTitle}
                 >
                     <span>⚡</span>
-                    <span>Powered by Wails v3</span>
+                    <span>{t.footer.poweredByWails}</span>
                     <span>↗</span>
                 </button>
             </div>
