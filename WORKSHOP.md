@@ -1,47 +1,47 @@
-# DevFest 2026 Raffle App — Wails v3 Workshop 🎯
+# DevFest 2026 Raffle App — Workshop de Wails v3 🎯
 
 ## Branch: `workshop/checkpoint-1` (00:00 – 00:22)
 
-Welcome to the **60-Minute Introductory Wails v3 Workshop**! Today we are building a native desktop **DevFest 2026 Raffle Application** combining **Go** on the backend with **React + TypeScript** on the frontend—all compiled into a single, lightweight native executable.
+Boas-vindas ao **Workshop Introdutório de 60 Minutos de Wails v3**! Hoje vamos construir uma aplicação desktop nativa de **Sorteio do DevFest 2026** combinando **Go** no backend com **React + TypeScript** no frontend — tudo compilado em um único executável nativo leve.
 
-### Workshop Roadmap
+### Roteiro do Workshop
 
-| Branch | Time | Topic |
+| Branch | Tempo | Tópico |
 | :--- | :--- | :--- |
-| **`workshop/checkpoint-1`** *(You are here)* | `00:00 – 00:22` | Intro Tour + Creating the Native Window & Registering a Go Service |
-| `workshop/checkpoint-2` | `00:22 – 00:37` | Native OS File Dialogs (`Dialog.OpenFile`) & Local Filesystem Access |
-| `workshop/checkpoint-3` | `00:37 – 00:50` | Go ↔ TypeScript Service Bindings (`DrawWinner` & `MarkAsAbsent`) |
-| `workshop/checkpoint-4` | `00:50 – 01:00` | Native Application Menu, Keyboard Shortcuts & Production Build |
-| `main` | Reference | Complete Final Solution |
+| **`workshop/checkpoint-1`** *(Você está aqui)* | `00:00 – 00:22` | Tour Inicial + Criação da Janela Nativa e Registro de um Serviço Go |
+| `workshop/checkpoint-2` | `00:22 – 00:37` | Diálogos Nativos de Arquivo (`Dialog.OpenFile`) e Acesso ao Disco Local |
+| `workshop/checkpoint-3` | `00:37 – 00:50` | Bindings de Serviço Go ↔ TypeScript (`DrawWinner` e `MarkAsAbsent`) |
+| `workshop/checkpoint-4` | `00:50 – 01:00` | Menu Nativo da Aplicação, Atalhos de Teclado e Build de Produção |
+| `main` | Referência | Solução Final Completa |
 
 ---
 
-## Part 0: Quick Tour of Wails v3 (00:00 – 00:10)
+## Parte 0: Tour Rápido pelo Wails v3 (00:00 – 00:10)
 
-Before writing code, take a quick look at three files already in the starter project:
+Antes de escrever código, dê uma olhada rápida em três arquivos que já estão prontos no projeto inicial:
 
-1. **Single-Binary Asset Embedding (`main.go`)**:
+1. **Empacotamento de Assets em Binário Único (`main.go`)**:
    ```go
    //go:embed all:frontend/dist
    var assets embed.FS
    ```
-   Wails uses Go's standard `embed.FS` to bake your compiled Vite/React app directly into the Go binary—no external web server and no bundled 150MB Chromium like Electron!
+   O Wails usa o `embed.FS` padrão do Go para embutir o build do Vite/React diretamente dentro do binário Go — sem precisar de servidor web externo e sem embutir 150 MB do Chromium como no Electron!
 
-2. **Controlling the Native Window from React (`frontend/src/hooks/useFullscreen.ts`)**:
-   `@wailsio/runtime` gives your frontend direct access to native window controls such as `Window.Fullscreen()` and `Window.UnFullscreen()`.
+2. **Controle da Janela Nativa via React (`frontend/src/hooks/useFullscreen.ts`)**:
+   O pacote `@wailsio/runtime` dá ao frontend acesso direto aos controles nativos de janela, como `Window.Fullscreen()` e `Window.UnFullscreen()`.
 
-3. **Opening System Browser Links (`frontend/src/components/Footer.tsx`)**:
-   Instead of navigating inside the app's WebView, `Browser.OpenURL(url)` delegates external links to the user's default OS browser.
+3. **Abertura de Links no Navegador do Sistema (`frontend/src/components/Footer.tsx`)**:
+   Em vez de navegar dentro da WebView do aplicativo, `Browser.OpenURL(url)` abre links externos no navegador padrão do sistema operacional do usuário.
 
 ---
 
-## Checkpoint 1: Create the Window & Register a Go Service (00:10 – 00:22)
+## Checkpoint 1: Criar a Janela e Registrar um Serviço Go (00:10 – 00:22)
 
-Right now, if you run the app, no window appears yet and our Go `App` struct isn't exposed to React. Let's wire both in **`main.go`**!
+Neste momento, se você rodar a aplicação, nenhuma janela aparece ainda e nossa struct Go `App` não está exposta ao React. Vamos conectar ambos no arquivo **`main.go`**!
 
-### Step 1.1 — Register `raffleService` as a Wails Service
+### Passo 1.1 — Registrar `raffleService` como um Serviço Wails
 
-Open **`main.go`** and find `TODO (Checkpoint 1.1)` inside `application.New(...)`. Add `application.NewService(raffleService)` to the `Services` slice:
+Abra o arquivo **`main.go`** e encontre `TODO (Checkpoint 1.1)` dentro de `application.New(...)`. Adicione `application.NewService(raffleService)` dentro da lista `Services`:
 
 ```go
 		Services: []application.Service{
@@ -49,23 +49,23 @@ Open **`main.go`** and find `TODO (Checkpoint 1.1)` inside `application.New(...)
 		},
 ```
 
-> **Why this matters:** In Wails v3, any struct registered with `application.NewService(...)` automatically exposes its exported Go methods to your React frontend as typed async functions—no REST endpoints or `fetch()` calls required!
+> **Por que isso importa:** No Wails v3, qualquer struct registrada com `application.NewService(...)` expõe automaticamente seus métodos Go exportados para o frontend React como funções assíncronas tipadas — sem rotas REST ou chamadas `fetch()`!
 
 ---
 
-### Step 1.2 — Create the Main Native Desktop Window
+### Passo 1.2 — Criar a Janela Desktop Nativa Principal
 
-Still in **`main.go`**, find `TODO (Checkpoint 1.2)` (around line 58) and replace `var mainWindow *application.WebviewWindow` with `wailsApp.Window.NewWithOptions(...)`:
+Ainda no **`main.go`**, encontre `TODO (Checkpoint 1.2)` (por volta da linha 58) e substitua `var mainWindow *application.WebviewWindow` por `wailsApp.Window.NewWithOptions(...)`:
 
 ```go
-	// Explicitly instantiate the main native window (Wails v3 multi-window architecture)
+	// Instancia explicitamente a janela nativa principal (arquitetura multi-janela do Wails v3)
 	mainWindow := wailsApp.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:     messagesForLocale(initialLocale).windowTitle,
 		Width:     1200,
 		Height:    800,
 		MinWidth:  900,
 		MinHeight: 640,
-		// Matches the DevFest light canvas (#F8F9FA) to prevent any dark flash on startup
+		// Segue o fundo claro do DevFest (#F8F9FA) para evitar flash escuro ao abrir
 		BackgroundColour:   application.NewRGB(248, 249, 250),
 		URL:                "/",
 		UseApplicationMenu: true,
@@ -74,25 +74,25 @@ Still in **`main.go`**, find `TODO (Checkpoint 1.2)` (around line 58) and replac
 
 ---
 
-## ✅ Test Your Work!
+## ✅ Teste o Seu Código!
 
-Start the live development server with hot reload:
+Inicie o servidor de desenvolvimento com hot reload:
 
 ```bash
 task dev
-# (or: wails3 dev -config ./build/config.yml)
+# (ou: wails3 dev -config ./build/config.yml)
 ```
 
-You should see:
-1. The **DevFest 2026 — Raffle** native desktop window open at `1200×800`.
-2. Switching between **Raffle Stage** and **Settings** tabs works.
-3. Clicking **Stage Mode** toggles native OS fullscreen, and the **Language** menu switches between English and Português (Brasil)!
+Você deverá ver:
+1. A janela nativa **DevFest 2026 — Sorteio** abrir na resolução `1200×800`.
+2. A navegação entre as abas **Palco do Sorteio** e **Configurações** funcionando.
+3. O botão **Modo Palco** alternando a tela cheia nativa do sistema operacional, e o menu **Idioma / Language** alternando entre Português (Brasil) e English!
 
 ---
 
-## ⏭️ Next Step
+## ⏭️ Próximo Passo
 
-Once your window opens, move on to **Checkpoint 2** (or check it out directly if you want a clean starting point):
+Assim que sua janela abrir, avance para o **Checkpoint 2** (ou faça checkout diretamente caso queira partir da base limpa):
 
 ```bash
 git checkout workshop/checkpoint-2
