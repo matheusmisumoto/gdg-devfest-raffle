@@ -2,14 +2,11 @@ import { Events } from '@wailsio/runtime';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
     ClearParticipants,
-    DrawWinner,
     GetParticipants,
     GetStoragePath,
     ImportParticipants,
-    MarkAsAbsent,
     ResetStatuses,
     UpdateParticipantStatus,
-    UploadParticipantsFromFile,
 } from '../bindings/devfest-raffle-app/app';
 import type { Participant as BoundParticipant } from '../bindings/devfest-raffle-app/models';
 import '../bindings/events';
@@ -79,26 +76,8 @@ function App() {
             unsubscribers.push(
                 Events.On('raffle:updated', (ev) => {
                     setParticipants(normalizeParticipants(ev.data));
-                }),
-                Events.On('menu:draw-winner', () => {
-                    setActiveView('stage');
-                    menuActionsRef.current.drawWinner();
-                }),
-                Events.On('menu:import-file', () => {
-                    setActiveView('settings');
-                    menuActionsRef.current.importFile();
-                }),
-                Events.On('menu:navigate', (ev) => {
-                    if (ev.data === 'stage' || ev.data === 'settings') {
-                        setActiveView(ev.data);
-                    }
-                }),
-                Events.On('menu:reset-statuses', () => {
-                    menuActionsRef.current.resetStatuses();
-                }),
-                Events.On('menu:toggle-fullscreen', () => {
-                    menuActionsRef.current.toggleFullscreen();
                 })
+                // TODO (Checkpoint 4.2): Subscribe to native menu events ('menu:draw-winner', etc.)
             );
         } catch {
             // Safe fallback outside Wails runtime
@@ -114,23 +93,16 @@ function App() {
         mainScrollRef.current?.scrollTo({ top: 0 });
     }, [activeView]);
 
-    // 2. Native OS File Picker Upload (Calls Go's UploadParticipantsFromFile -> Dialog.OpenFile)
+    // 2. Native OS File Picker Upload
     async function handleNativeFileUpload() {
         setFeedback(null);
         setIsUploading(true);
         try {
-            const beforeCount = participants.length;
-            const updated = await UploadParticipantsFromFile(replaceOnImport);
-            const normalized = normalizeParticipants(updated);
-            setParticipants(normalized);
-
-            if (normalized.length !== beforeCount || replaceOnImport) {
-                setFeedback(
-                    replaceOnImport
-                        ? { type: 'success', key: 'nativeReplaced', count: normalized.length }
-                        : { type: 'success', key: 'nativeLoaded', count: normalized.length }
-                );
-            }
+            // TODO (Checkpoint 2.2): Call UploadParticipantsFromFile(replaceOnImport) from Go bindings
+            setFeedback({
+                type: 'error',
+                message: 'TODO (Checkpoint 2): Connect UploadParticipantsFromFile in App.tsx!',
+            });
         } catch (err) {
             setFeedback({
                 type: 'error',
@@ -141,7 +113,7 @@ function App() {
         }
     }
 
-    // 3. Browser Drag-and-Drop / File Input Upload (Calls Go's ImportParticipants)
+    // 3. Browser Drag-and-Drop / File Input Upload (Pre-built helper)
     async function importFileObject(file: File) {
         setFeedback(null);
         setIsUploading(true);
@@ -166,7 +138,7 @@ function App() {
         }
     }
 
-    // 4. Trigger Name Randomizer (Plays slot-reel shuffle, then calls Go's DrawWinner)
+    // 4. Trigger Name Randomizer
     async function handleDrawWinner() {
         const eligiblePool = participants.filter((p) => p.status === 'participant');
         if (isDrawing || eligiblePool.length === 0) {
@@ -190,27 +162,12 @@ function App() {
                 return;
             }
 
-            const drawn = await DrawWinner();
-            if (!drawn) {
-                setRollingParticipant(null);
-                setFeedback({
-                    type: 'error',
-                    key: 'noEligibleWinner',
-                });
-                return;
-            }
-
-            const winner: Participant = {
-                id: drawn.id,
-                name: drawn.name,
-                status: (drawn.status as ParticipantStatus) || 'winner',
-                updatedAt: drawn.updatedAt,
-            };
-
+            // TODO (Checkpoint 3.3): Call await DrawWinner() from Go bindings and reveal the winner!
             setRollingParticipant(null);
-            setCurrentWinnerId(winner.id);
-            setRoundHistoryIds((prev) => [winner.id, ...prev.filter((id) => id !== winner.id)]);
-            setParticipants((prev) => prev.map((p) => (p.id === winner.id ? winner : p)));
+            setFeedback({
+                type: 'error',
+                message: 'TODO (Checkpoint 3): Connect DrawWinner() in App.tsx!',
+            });
         } catch (err) {
             setRollingParticipant(null);
             setFeedback({
@@ -222,7 +179,7 @@ function App() {
         }
     }
 
-    // 5. Mark Current Winner as Absent (Calls Go's MarkAsAbsent)
+    // 5. Mark Current Winner as Absent
     async function handleMarkCurrentWinnerAbsent() {
         if (!currentWinner || currentWinner.status !== 'winner' || isDrawing) {
             return;
@@ -230,13 +187,10 @@ function App() {
 
         setFeedback(null);
         try {
-            const absentName = currentWinner.name;
-            const updated = await MarkAsAbsent(currentWinner.id);
-            setParticipants(normalizeParticipants(updated));
+            // TODO (Checkpoint 3.4): Call await MarkAsAbsent(currentWinner.id) from Go bindings!
             setFeedback({
-                type: 'success',
-                key: 'markedAbsent',
-                name: absentName,
+                type: 'error',
+                message: 'TODO (Checkpoint 3): Connect MarkAsAbsent() in App.tsx!',
             });
         } catch (err) {
             setFeedback({

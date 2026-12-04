@@ -2,11 +2,8 @@ package main
 
 import (
 	"context"
-	"crypto/rand"
 	"errors"
 	"fmt"
-	"math/big"
-	"os"
 	"strings"
 	"sync"
 	"time"
@@ -96,9 +93,7 @@ func (a *App) GetLocale() string {
 	return string(a.locale)
 }
 
-// InitLocale resolves the initial application locale on startup. If the user has not
-// explicitly saved a locale in settings.json yet, preferredLocale (e.g. WebView navigator.language)
-// is adopted and synchronized with the native window title and menu bar.
+// InitLocale resolves the initial application locale on startup.
 func (a *App) InitLocale(preferredLocale string) string {
 	a.mu.Lock()
 	current := a.locale
@@ -122,8 +117,7 @@ func (a *App) InitLocale(preferredLocale string) string {
 	return string(current)
 }
 
-// SetLocale updates the active locale ("en" or "pt-BR"), persists it to settings.json,
-// refreshes native OS menus and window title, and broadcasts "locale:changed".
+// SetLocale updates the active locale ("en" or "pt-BR") and refreshes native OS menus.
 func (a *App) SetLocale(locale string) (string, error) {
 	next := normalizeLocale(locale)
 
@@ -155,32 +149,10 @@ func (a *App) GetParticipants() []Participant {
 //
 // Wails Talk Concept #4: Native OS Dialogs via Wails v3 Dialog Manager
 func (a *App) UploadParticipantsFromFile(replace bool) ([]Participant, error) {
-	msg := a.messages()
-	if a.wailsApp == nil {
-		return nil, errors.New(msg.errRuntimeNotInit)
-	}
-
-	dialog := a.wailsApp.Dialog.OpenFile().
-		SetTitle(msg.openFileTitle).
-		AddFilter(msg.openFileFilter, "*.csv;*.txt")
-	if a.mainWindow != nil {
-		dialog.AttachToWindow(a.mainWindow)
-	}
-
-	selectedFile, err := dialog.PromptForSingleSelection()
-	if err != nil {
-		return nil, fmt.Errorf(msg.errOpenFileDialogFmt, err)
-	}
-	if selectedFile == "" {
-		return a.GetParticipants(), nil
-	}
-
-	rawBytes, err := os.ReadFile(selectedFile)
-	if err != nil {
-		return nil, fmt.Errorf(msg.errReadFileFmt, selectedFile, err)
-	}
-
-	return a.ImportParticipants(string(rawBytes), replace)
+	// TODO (Checkpoint 2.1): Open native OS file dialog (.csv / .txt), read the selected file
+	// from disk with os.ReadFile, and pass its content to a.ImportParticipants(..., replace).
+	_ = replace
+	return nil, errors.New("TODO (Checkpoint 2): implement UploadParticipantsFromFile")
 }
 
 // ImportParticipants parses CSV/TXT content, updates the participant list, and saves to disk.
@@ -215,48 +187,17 @@ func (a *App) ImportParticipants(content string, replace bool) ([]Participant, e
 //
 // Wails Talk Concept #5: Go Standard Library Power (crypto/rand) + Typed Struct Return
 func (a *App) DrawWinner() (*Participant, error) {
-	msg := a.messages()
-	a.mu.Lock()
-
-	var eligibleIndices []int
-	for i, p := range a.participants {
-		if p.Status == StatusParticipant {
-			eligibleIndices = append(eligibleIndices, i)
-		}
-	}
-	if len(eligibleIndices) == 0 {
-		a.mu.Unlock()
-		return nil, errors.New(msg.errNoEligibleParticipants)
-	}
-
-	randomPick, err := rand.Int(rand.Reader, big.NewInt(int64(len(eligibleIndices))))
-	if err != nil {
-		a.mu.Unlock()
-		return nil, fmt.Errorf(msg.errRandomDrawFmt, err)
-	}
-
-	winnerIdx := eligibleIndices[randomPick.Int64()]
-	a.participants[winnerIdx].Status = StatusWinner
-	a.participants[winnerIdx].UpdatedAt = time.Now().Format(time.RFC3339)
-	winner := a.participants[winnerIdx]
-
-	snapshot, err := a.saveAndSnapshotLocked()
-	a.mu.Unlock()
-	if err != nil {
-		return nil, fmt.Errorf(msg.errPersistWinnerFmt, err)
-	}
-
-	a.emitParticipantsUpdated(snapshot)
-	return &winner, nil
+	// TODO (Checkpoint 3.1): Filter eligible participants (Status == StatusParticipant),
+	// pick one unbiased winner with crypto/rand, mark them StatusWinner, save, and return.
+	return nil, errors.New("TODO (Checkpoint 3): implement DrawWinner")
 }
 
 // MarkAsAbsent marks a participant (such as the current round's winner) as "absent"
 // so they cannot participate in future raffle rounds.
 func (a *App) MarkAsAbsent(id string) ([]Participant, error) {
-	if strings.TrimSpace(id) == "" {
-		return nil, errors.New(a.messages().errParticipantIDRequired)
-	}
-	return a.UpdateParticipantStatus(id, string(StatusAbsent))
+	// TODO (Checkpoint 3.2): Validate id and update status to StatusAbsent via a.UpdateParticipantStatus
+	_ = id
+	return nil, errors.New("TODO (Checkpoint 3): implement MarkAsAbsent")
 }
 
 // UpdateParticipantStatus manually sets a participant's status ("participant", "winner", or "absent").
